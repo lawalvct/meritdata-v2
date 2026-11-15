@@ -73,6 +73,14 @@ class SchoolClass extends Model
     }
 
     /**
+     * @return HasMany<Enrollment, $this>
+     */
+    public function enrollments(): HasMany
+    {
+        return $this->hasMany(Enrollment::class);
+    }
+
+    /**
      * @return HasMany<ClassTerm, $this>
      */
     public function classTerms(): HasMany

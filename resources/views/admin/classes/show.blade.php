@@ -10,6 +10,9 @@
 
 @section('content')
     <x-page-header :back="route('admin.classes.index')" back-label="Classes">
+        <x-button variant="secondary" :href="route('admin.students.index', ['class' => $schoolClass->id])">Students</x-button>
+        <x-button variant="secondary" :href="route('admin.classes.electives.edit', $schoolClass)">Electives</x-button>
+        <x-button variant="secondary" :href="route('admin.classes.slips.show', $schoolClass)">Login slips</x-button>
         <x-button variant="secondary" :href="route('admin.classes.edit', $schoolClass)">Edit class</x-button>
     </x-page-header>
 
@@ -68,7 +71,7 @@
             @csrf
             @method('PUT')
 
-            <x-card title="Subjects and teachers" description="Electives only list the students registered for them (registration arrives with student records).">
+            <x-card title="Subjects and teachers" description="Electives only list the students registered for them (use the Electives button to register students).">
                 <x-slot:actions>
                     <label class="inline-flex min-h-10 cursor-pointer items-center gap-2 text-sm text-slate-600">
                         <input type="checkbox" x-model="showAll" class="size-4 accent-brand-700">

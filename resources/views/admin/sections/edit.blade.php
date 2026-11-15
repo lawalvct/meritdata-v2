@@ -18,7 +18,6 @@
                     <x-form.input name="head_title" label="Head's title" :value="$section->head_title" hint="e.g. Principal, Head Teacher" required />
                     <x-form.input name="head_name" label="Head's name" :value="$section->head_name" />
                 </div>
-                <p class="text-xs text-slate-500">The head's signature upload arrives with the other signature uploads.</p>
             </div>
         </x-card>
 
@@ -27,4 +26,8 @@
             <x-button variant="ghost" :href="route('admin.settings.sections.index')">Cancel</x-button>
         </div>
     </form>
+
+    <x-card title="Head's signature" description="Printed beside the head's remark on this section's report cards." class="mt-5 max-w-xl">
+        <x-signature-field :action="route('admin.settings.sections.signature.update', $section)" :delete-action="route('admin.settings.sections.signature.destroy', $section)" :current="$signature" label="Current signature" />
+    </x-card>
 @endsection

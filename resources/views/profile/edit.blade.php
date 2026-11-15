@@ -35,6 +35,12 @@
             <p class="mt-4 text-xs text-slate-500">To change these details, contact the school office.</p>
         </x-card>
 
+        @if ($staff)
+            <x-card title="My signature" description="Printed beside your remark on the report cards of the class you teach." class="lg:col-span-2">
+                <x-signature-field :action="route('profile.signature.update')" :delete-action="route('profile.signature.destroy')" :current="$signature" label="Current signature" class="max-w-xl" />
+            </x-card>
+        @endif
+
         <x-card title="Change password" description="You'll stay signed in on this device.">
             <form method="POST" action="{{ route('password.update') }}" class="flex flex-col gap-4">
                 @csrf

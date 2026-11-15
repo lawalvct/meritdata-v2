@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * Nursery / Primary / Junior Secondary / Senior Secondary. Decides the school name, head title and
  * head signature printed on a class's reports (replaces the old hard-coded class IDs).
  */
-#[Fillable(['name', 'report_school_name', 'head_title', 'head_name', 'sort_order'])]
+#[Fillable(['name', 'report_school_name', 'head_title', 'head_name', 'head_signature_path', 'sort_order'])]
 class Section extends Model
 {
     /** @use HasFactory<SectionFactory> */

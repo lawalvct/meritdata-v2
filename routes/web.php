@@ -6,6 +6,7 @@ use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\DashboardRedirectController;
 use App\Http\Controllers\Portal;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\ProfileSignatureController;
 use App\Http\Controllers\Staff;
 use Illuminate\Support\Facades\Route;
 
@@ -38,6 +39,8 @@ Route::middleware(['auth', 'active', 'password.changed'])->group(function () {
     Route::get('dashboard', DashboardRedirectController::class)->name('dashboard');
 
     Route::get('profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::put('profile/signature', [ProfileSignatureController::class, 'update'])->name('profile.signature.update');
+    Route::delete('profile/signature', [ProfileSignatureController::class, 'destroy'])->name('profile.signature.destroy');
 
     Route::prefix('admin')->middleware('role:director,admin')->name('admin.')->group(function () {
         Route::get('/', Admin\DashboardController::class)->name('dashboard');
@@ -52,6 +55,29 @@ Route::middleware(['auth', 'active', 'password.changed'])->group(function () {
             Route::get('comment-bank', [Admin\CommentBankController::class, 'edit'])->name('comments.edit');
             Route::put('comment-bank', [Admin\CommentBankController::class, 'update'])->name('comments.update');
         });
+
+        Route::put('settings/branding', [Admin\BrandingController::class, 'update'])->name('settings.branding.update');
+        Route::delete('settings/branding/stamp', [Admin\BrandingController::class, 'destroyStamp'])->name('settings.branding.stamp.destroy');
+        Route::put('settings/sections/{section}/signature', [Admin\SectionSignatureController::class, 'update'])->name('settings.sections.signature.update');
+        Route::delete('settings/sections/{section}/signature', [Admin\SectionSignatureController::class, 'destroy'])->name('settings.sections.signature.destroy');
+
+        // People
+        Route::get('students/import', [Admin\StudentImportController::class, 'create'])->name('students.import.create');
+        Route::get('students/import/template', [Admin\StudentImportController::class, 'template'])->name('students.import.template');
+        Route::post('students/import/preview', [Admin\StudentImportController::class, 'preview'])->name('students.import.preview');
+        Route::post('students/import', [Admin\StudentImportController::class, 'store'])->name('students.import.store');
+        Route::resource('students', Admin\StudentController::class)->except(['destroy']);
+        Route::put('students/{student}/password', [Admin\StudentController::class, 'resetPassword'])->name('students.password');
+
+        Route::resource('staff', Admin\StaffController::class)->except(['show', 'destroy'])->parameters(['staff' => 'staff']);
+        Route::put('staff/{staff}/password', [Admin\StaffController::class, 'resetPassword'])->name('staff.password');
+        Route::put('staff/{staff}/signature', [Admin\StaffSignatureController::class, 'update'])->name('staff.signature.update');
+        Route::delete('staff/{staff}/signature', [Admin\StaffSignatureController::class, 'destroy'])->name('staff.signature.destroy');
+
+        Route::get('classes/{schoolClass}/electives', [Admin\ElectiveController::class, 'edit'])->name('classes.electives.edit');
+        Route::put('classes/{schoolClass}/electives', [Admin\ElectiveController::class, 'update'])->name('classes.electives.update');
+        Route::get('classes/{schoolClass}/slips', [Admin\LoginSlipController::class, 'show'])->name('classes.slips.show');
+        Route::post('classes/{schoolClass}/slips', [Admin\LoginSlipController::class, 'store'])->name('classes.slips.store');
 
         Route::resource('subjects', Admin\SubjectController::class)->except(['show']);
 

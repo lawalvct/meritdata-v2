@@ -1,0 +1,182 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Enums\Role;
+use App\Http\Controllers\Controller;
+use App\Models\Staff;
+use App\Models\User;
+use App\Services\ImageStore;
+use App\Services\StudentRegistrar;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+
+class StaffController extends Controller
+{
+    public function index(Request $request): View
+    {
+        $search = trim((string) $request->query('q'));
+
+        return view('admin.staff.index', [
+            'staff' => Staff::query()
+                ->with(['user'])
+                ->whereHas('user', fn ($query) => $query
+                    ->when($search !== '', fn ($query) => $query->where(fn ($query) => $query
+                        ->where('name', 'like', "%{$search}%")
+                        ->orWhere('phone', 'like', "%{$search}%")
+                        ->orWhere('username', 'like', "%{$search}%"))))
+                ->get()
+                ->sortBy(fn (Staff $staff): string => $staff->user->name)
+                ->values(),
+            'search' => $search,
+        ]);
+    }
+
+    public function create(): View
+    {
+        return view('admin.staff.form', [
+            'staff' => new Staff(['staff_no' => $this->nextStaffNo()]),
+            'user' => new User(['role' => Role::Staff, 'is_active' => true]),
+            'roles' => $this->assignableRoles(),
+        ]);
+    }
+
+    public function store(Request $request, ImageStore $images): RedirectResponse
+    {
+        $data = $this->validated($request);
+        $password = StudentRegistrar::temporaryPassword();
+
+        $staff = DB::transaction(function () use ($data, $password, $request, $images): Staff {
+            $user = User::query()->create([
+                'name' => $data['name'],
+                'username' => $data['staff_no'],
+                'email' => $data['email'] ?? null,
+                'phone' => $data['phone'] ?? null,
+                'password' => $password,
+                'role' => $data['role'],
+                'is_active' => true,
+                'must_change_password' => true,
+            ]);
+
+            return Staff::query()->create([
+                ...collect($data)->only(['staff_no', 'title', 'gender', 'address', 'qualification', 'date_joined', 'guarantor_info'])->all(),
+                'user_id' => $user->id,
+                'photo_path' => $request->hasFile('photo') ? $images->storePhoto($request->file('photo'), 'photos/staff') : null,
+            ]);
+        });
+
+        return redirect()->route('admin.staff.edit', $staff)
+            ->with('status', "{$data['name']} added. Sign-in: {$staff->staff_no} · temporary password: {$password} (shown once, they must change it at first sign-in).");
+    }
+
+    public function edit(Staff $staff, ImageStore $images): View
+    {
+        $staff->load('user');
+
+        return view('admin.staff.form', [
+            'staff' => $staff,
+            'user' => $staff->user,
+            'roles' => $this->assignableRoles(),
+            'signature' => $images->dataUri($staff->signature_path),
+            'photo' => $images->dataUri($staff->photo_path),
+        ]);
+    }
+
+    public function update(Request $request, Staff $staff, ImageStore $images): RedirectResponse
+    {
+        $this->authorizeChange($request, $staff);
+        $data = $this->validated($request, $staff);
+
+        DB::transaction(function () use ($data, $staff, $request, $images): void {
+            $staff->user->update([
+                'name' => $data['name'],
+                'username' => $data['staff_no'],
+                'email' => $data['email'] ?? null,
+                'phone' => $data['phone'] ?? null,
+                'role' => $data['role'] ?? $staff->user->role,
+                'is_active' => $request->boolean('is_active'),
+            ]);
+
+            $staff->update([
+                ...collect($data)->only(['staff_no', 'title', 'gender', 'address', 'qualification', 'date_joined', 'guarantor_info'])->all(),
+                'photo_path' => $request->hasFile('photo')
+                    ? $images->storePhoto($request->file('photo'), 'photos/staff', $staff->photo_path)
+                    : $staff->photo_path,
+            ]);
+        });
+
+        return redirect()->route('admin.staff.edit', $staff)->with('status', "{$staff->user->name} saved.");
+    }
+
+    /**
+     * Give a staff member a new temporary password (forgotten password).
+     */
+    public function resetPassword(Request $request, Staff $staff): RedirectResponse
+    {
+        $this->authorizeChange($request, $staff);
+        $password = StudentRegistrar::temporaryPassword();
+        $staff->user->forceFill(['password' => $password, 'must_change_password' => true])->save();
+
+        return back()->with('status', "New temporary password for {$staff->user->name}: {$password} (shown once).");
+    }
+
+    /**
+     * Admins cannot edit Director accounts or other admins; only a Director can.
+     */
+    private function authorizeChange(Request $request, Staff $staff): void
+    {
+        $target = $staff->user->role;
+        $actor = $request->user();
+
+        abort_if(
+            $target === Role::Director && $actor->role !== Role::Director
+            || $target === Role::Admin && $actor->role === Role::Admin && ! $actor->is($staff->user),
+            403,
+        );
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function validated(Request $request, ?Staff $staff = null): array
+    {
+        $request->merge(['phone' => $request->filled('phone') ? StudentRegistrar::normalizePhone($request->string('phone')) : null]);
+
+        return $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'staff_no' => ['required', 'string', 'max:30', Rule::unique('staff', 'staff_no')->ignore($staff), Rule::unique('users', 'username')->ignore($staff?->user_id)],
+            'role' => ['required', Rule::in(array_map(fn (Role $role): string => $role->value, $this->assignableRoles()))],
+            'title' => ['nullable', 'string', 'max:20'],
+            'gender' => ['required', Rule::in(['male', 'female'])],
+            'email' => ['nullable', 'email', 'max:255', Rule::unique('users', 'email')->ignore($staff?->user_id)],
+            'phone' => ['nullable', 'digits_between:10,15'],
+            'address' => ['nullable', 'string', 'max:255'],
+            'qualification' => ['nullable', 'string', 'max:255'],
+            'date_joined' => ['nullable', 'date'],
+            'guarantor_info' => ['nullable', 'string', 'max:2000'],
+            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+        ]);
+    }
+
+    /**
+     * @return list<Role>
+     */
+    private function assignableRoles(): array
+    {
+        return request()->user()->role === Role::Director
+            ? [Role::Staff, Role::Admin, Role::Director]
+            : [Role::Staff];
+    }
+
+    private function nextStaffNo(): string
+    {
+        $last = Staff::query()->pluck('staff_no')
+            ->map(fn (string $no): int => (int) preg_replace('/\D+/', '', $no))
+            ->max() ?? 0;
+
+        return 'STF/'.str_pad((string) ($last + 1), 4, '0', STR_PAD_LEFT);
+    }
+}

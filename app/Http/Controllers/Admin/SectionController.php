@@ -4,13 +4,14 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Section;
+use App\Services\ImageStore;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
- * Sections decide the school name and head printed on reports. Head signatures arrive in Phase 3.
+ * Sections decide the school name and head printed on reports.
  */
 class SectionController extends Controller
 {
@@ -21,9 +22,9 @@ class SectionController extends Controller
         ]);
     }
 
-    public function edit(Section $section): View
+    public function edit(Section $section, ImageStore $images): View
     {
-        return view('admin.sections.edit', ['section' => $section]);
+        return view('admin.sections.edit', ['section' => $section, 'signature' => $images->dataUri($section->head_signature_path)]);
     }
 
     public function update(Request $request, Section $section): RedirectResponse

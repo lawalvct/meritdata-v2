@@ -4,20 +4,22 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Setting;
+use App\Services\ImageStore;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 /**
- * School details and result options. Logo and stamp uploads arrive with signatures in Phase 3.
+ * School details and result options.
  */
 class SettingController extends Controller
 {
-    public function edit(): View
+    public function edit(ImageStore $images): View
     {
         return view('admin.settings.edit', [
             'school' => config('school'),
+            'stamp' => $images->dataUri(config('school.stamp')),
         ]);
     }
 
