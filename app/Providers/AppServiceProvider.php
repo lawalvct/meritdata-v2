@@ -2,9 +2,12 @@
 
 namespace App\Providers;
 
+use App\Models\ClassSubject;
 use App\Models\Setting;
+use App\Policies\ScorePolicy;
 use App\Services\CurrentTerm;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 
@@ -16,6 +19,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->scoped(CurrentTerm::class);
+        Gate::policy(ClassSubject::class, ScorePolicy::class);
     }
 
     /**

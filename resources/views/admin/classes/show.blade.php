@@ -13,6 +13,12 @@
         <x-button variant="secondary" :href="route('admin.students.index', ['class' => $schoolClass->id])">Students</x-button>
         <x-button variant="secondary" :href="route('admin.classes.electives.edit', $schoolClass)">Electives</x-button>
         <x-button variant="secondary" :href="route('admin.classes.slips.show', $schoolClass)">Login slips</x-button>
+        @if ($classTerm)
+            <form method="POST" action="{{ route('admin.classes.lock', $schoolClass) }}">
+                @csrf @method('PUT')
+                <x-button variant="secondary">{{ $classTerm->scores_locked ? 'Unlock scores' : 'Lock scores' }}</x-button>
+            </form>
+        @endif
         <x-button variant="secondary" :href="route('admin.classes.edit', $schoolClass)">Edit class</x-button>
     </x-page-header>
 

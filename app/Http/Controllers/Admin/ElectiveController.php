@@ -64,8 +64,22 @@ class ElectiveController extends Controller
                     'updated_at' => now(),
                 ]));
 
+        $kept = $rows->map(fn (array $row): string => $row['student_id'].'-'.$row['subject_id'])->all();
+        $blocked = DB::table('student_subject')
+            ->where('academic_session_id', $session->id)
+            ->whereIn('student_id', $studentIds)->whereIn('subject_id', $electiveIds)
+            ->whereExists(fn ($query) => $query->selectRaw('1')->from('scores')
+                ->whereColumn('scores.student_id', 'student_subject.student_id')
+                ->whereColumn('scores.subject_id', 'student_subject.subject_id')
+                ->whereIn('scores.term_id', DB::table('terms')->where('academic_session_id', $session->id)->select('id')))
+            ->get()
+            ->reject(fn ($row): bool => in_array($row->student_id.'-'.$row->subject_id, $kept, true));
+
+        if ($blocked->isNotEmpty()) {
+            return back()->withInput()->with('error', $blocked->count().' registration(s) already have scores and cannot be removed. Clear those scores on the score sheet first.');
+        }
+
         DB::transaction(function () use ($session, $studentIds, $electiveIds, $rows): void {
-            // Phase 4 adds a check that refuses to drop a registration that already has scores.
             DB::table('student_subject')
                 ->where('academic_session_id', $session->id)
                 ->whereIn('student_id', $studentIds)

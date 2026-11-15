@@ -76,6 +76,7 @@ Route::middleware(['auth', 'active', 'password.changed'])->group(function () {
 
         Route::get('classes/{schoolClass}/electives', [Admin\ElectiveController::class, 'edit'])->name('classes.electives.edit');
         Route::put('classes/{schoolClass}/electives', [Admin\ElectiveController::class, 'update'])->name('classes.electives.update');
+        Route::put('classes/{schoolClass}/lock', [Admin\ClassLockController::class, 'update'])->name('classes.lock');
         Route::get('classes/{schoolClass}/slips', [Admin\LoginSlipController::class, 'show'])->name('classes.slips.show');
         Route::post('classes/{schoolClass}/slips', [Admin\LoginSlipController::class, 'store'])->name('classes.slips.store');
 
@@ -95,6 +96,13 @@ Route::middleware(['auth', 'active', 'password.changed'])->group(function () {
 
     Route::prefix('staff')->middleware('role:staff,admin,director')->name('staff.')->group(function () {
         Route::get('/', Staff\DashboardController::class)->name('dashboard');
+        Route::get('subjects', [Staff\ScoreSheetController::class, 'index'])->name('subjects.index');
+        Route::get('scores/{classSubject}', [Staff\ScoreSheetController::class, 'edit'])->name('scores.edit');
+        Route::put('scores/{classSubject}', [Staff\ScoreSheetController::class, 'update'])->name('scores.update');
+        Route::get('scores/{classSubject}/export', [Staff\ScoreSheetController::class, 'export'])->name('scores.export');
+        Route::post('scores/{classSubject}/import', [Staff\ScoreSheetController::class, 'import'])->name('scores.import');
+        Route::get('my-class', [Staff\ClassTeacherController::class, 'edit'])->name('my-class.edit');
+        Route::put('my-class', [Staff\ClassTeacherController::class, 'update'])->name('my-class.update');
     });
 
     Route::prefix('portal')->middleware('role:student,parent')->name('portal.')->group(function () {

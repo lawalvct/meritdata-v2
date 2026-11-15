@@ -32,10 +32,10 @@ class RoleTest extends TestCase
         $this->assertFalse(Role::Parent->navigation()['hasMoreTab']);
     }
 
-    public function test_staff_home_shows_profile_as_a_bottom_tab(): void
+    public function test_staff_bottom_tabs_follow_the_plan(): void
     {
         $this->assertSame(
-            ['staff.dashboard', 'profile.edit'],
+            ['staff.dashboard', 'staff.subjects.index', 'staff.my-class.edit', 'profile.edit'],
             array_column(Role::Staff->navigation()['tabs'], 'route'),
         );
     }

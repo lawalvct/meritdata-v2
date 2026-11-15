@@ -42,4 +42,4 @@ The old app's database is reachable on the `legacy` connection (`LEGACY_DB_*` in
 
 ## Build phases
 
-See plan §12. Done so far: **Phase 0: Setup**, **Phase 1: Shell + auth**, **Phase 2: Academic setup**, **Phase 3: People**.
+See plan §12. Done so far: **Phase 0: Setup**, **Phase 1: Shell + auth**, **Phase 2: Academic setup**, **Phase 3: People**, **Phase 4: Score entry**.

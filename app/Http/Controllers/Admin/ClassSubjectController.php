@@ -6,6 +6,7 @@ use App\Enums\Role;
 use App\Http\Controllers\Controller;
 use App\Models\ClassSubject;
 use App\Models\SchoolClass;
+use App\Models\Score;
 use App\Models\Subject;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -31,8 +32,16 @@ class ClassSubjectController extends Controller
             ->only(Subject::query()->pluck('id')->all())
             ->filter(fn (array $row): bool => (bool) ($row['offered'] ?? false));
 
+        $withScores = $schoolClass->classSubjects()
+            ->whereNotIn('subject_id', $offered->keys())
+            ->whereIn('subject_id', Score::query()->where('school_class_id', $schoolClass->id)->select('subject_id'))
+            ->with('subject')->get();
+
+        if ($withScores->isNotEmpty()) {
+            return back()->withInput()->with('error', 'These subjects already have scores and cannot be removed: '.$withScores->pluck('subject.name')->implode(', ').'.');
+        }
+
         DB::transaction(function () use ($schoolClass, $offered): void {
-            // Phase 4 adds a check that refuses to drop a subject that already has scores.
             $schoolClass->classSubjects()->whereNotIn('subject_id', $offered->keys())->delete();
 
             foreach ($offered as $subjectId => $row) {
