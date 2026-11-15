@@ -11,9 +11,9 @@
                 Nursery, Primary, Junior and Senior Secondary education in Badagry, Lagos.
             </p>
             <div class="mt-8 flex flex-col gap-3 sm:flex-row">
-                <a href="{{ Route::has('login') ? route('login') : url('/login') }}"
+                <a href="{{ auth()->check() ? route('dashboard') : route('login') }}"
                    class="inline-flex h-12 items-center justify-center rounded-lg bg-white px-6 font-semibold text-brand-800 shadow hover:bg-brand-50">
-                    Student / Parent Login
+                    {{ auth()->check() ? 'Go to portal' : 'Student / Parent Login' }}
                 </a>
                 <a href="tel:{{ config('school.phones')[0] }}"
                    class="inline-flex h-12 items-center justify-center rounded-lg border border-white/40 px-6 font-semibold text-white hover:bg-white/10">

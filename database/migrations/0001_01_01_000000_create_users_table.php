@@ -14,11 +14,17 @@ return new class extends Migration
         Schema::create('users', function (Blueprint $table) {
             $table->id();
             $table->string('name');
-            $table->string('email')->unique();
-            $table->timestamp('email_verified_at')->nullable();
+            $table->string('username')->unique()->comment('Admission no (students), staff no (staff), phone (parents)');
+            $table->string('email')->nullable()->unique();
+            $table->string('phone', 20)->nullable()->index();
             $table->string('password');
+            $table->enum('role', ['director', 'admin', 'staff', 'student', 'parent'])->index();
+            $table->boolean('is_active')->default(true);
+            $table->boolean('must_change_password')->default(true);
+            $table->timestamp('last_login_at')->nullable();
             $table->rememberToken();
             $table->timestamps();
+            $table->softDeletes();
         });
 
         Schema::create('password_reset_tokens', function (Blueprint $table) {

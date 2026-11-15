@@ -34,6 +34,10 @@ The old app's database is reachable on the `legacy` connection (`LEGACY_DB_*` in
 | `public/images/` | Logo, slides, gallery |
 | `storage/app/private/legacy/` | Old head signatures (`sec_sign.jpg`, `pry_sign.jpg`) for the legacy import; private, not committed |
 
+## Demo accounts (local only)
+
+`php artisan migrate:fresh --seed` creates a Director (`director`, password from `DIRECTOR_PASSWORD` in `.env`, must change it at first sign-in) and, in the `local` environment, one account per role from `DemoUserSeeder`, all with the password `password`: `admin`, `STF/0001`, `MSDL/2026/0001` (student), `08030000001` (parent).
+
 ## Build phases
 
-See plan §12. Done so far: **Phase 0: Setup**.
+See plan §12. Done so far: **Phase 0: Setup**, **Phase 1: Shell + auth**.

@@ -8,20 +8,18 @@
         'site.contact' => 'Contact',
     ])->filter(fn ($label, $route) => Route::has($route));
 
-    $loginUrl = Route::has('login') ? route('login') : url('/login');
+    $portal = auth()->check()
+        ? ['url' => route('dashboard'), 'label' => 'Go to portal']
+        : ['url' => route('login'), 'label' => 'Student / Parent Login'];
 @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="h-full scroll-smooth">
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#2e3192">
+    @include('layouts.partials.head')
     <title>@hasSection('title')@yield('title') · @endif{{ config('school.name') }}</title>
     <meta name="description" content="@yield('description', config('school.name').': '.config('school.motto').'. Nursery, Primary and Secondary school in Badagry, Lagos.')">
     <meta property="og:title" content="@yield('title', config('school.name'))">
     <meta property="og:image" content="{{ asset('images/slides/slide1.jpg') }}">
-    <link rel="icon" type="image/png" href="{{ asset(config('school.logo')) }}">
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="flex min-h-full flex-col bg-white font-sans text-slate-800 antialiased">
 
@@ -43,9 +41,9 @@
                 @endforeach
             </nav>
 
-            <a href="{{ $loginUrl }}"
+            <a href="{{ $portal['url'] }}"
                class="ml-auto hidden rounded-lg bg-brand-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-800 md:ml-2 md:inline-flex">
-                Student / Parent Login
+                {{ $portal['label'] }}
             </a>
 
             <button type="button" @click="open = !open" :aria-expanded="open" aria-controls="site-menu"
@@ -64,8 +62,8 @@
                     <a href="{{ route($route) }}" class="rounded-md px-3 py-3 text-slate-700 hover:bg-slate-100">{{ $label }}</a>
                 @endforeach
             </nav>
-            <a href="{{ $loginUrl }}" class="flex h-12 items-center justify-center rounded-lg bg-brand-700 font-semibold text-white">
-                Student / Parent Login
+            <a href="{{ $portal['url'] }}" class="flex h-12 items-center justify-center rounded-lg bg-brand-700 font-semibold text-white">
+                {{ $portal['label'] }}
             </a>
         </div>
     </header>
