@@ -5,9 +5,10 @@
 @props(['name', 'label' => null, 'options' => [], 'value' => null, 'placeholder' => null, 'hint' => null, 'bag' => 'default'])
 
 @php
-    $id = $attributes->get('id', $name);
-    $error = $errors->getBag($bag)->first($name);
-    $selected = (string) old($name, $value instanceof \BackedEnum ? $value->value : $value);
+    $key = str_replace(['[', ']'], ['.', ''], $name);
+    $id = $attributes->get('id', str_replace('.', '_', $key));
+    $error = $errors->getBag($bag)->first($key);
+    $selected = (string) old($key, $value instanceof \BackedEnum ? $value->value : $value);
 @endphp
 
 <div>

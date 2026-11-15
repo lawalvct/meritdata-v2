@@ -15,8 +15,12 @@ class RoleTest extends TestCase
     {
         $navigation = Role::Admin->navigation();
 
-        $this->assertSame(['admin.dashboard'], array_column($navigation['tabs'], 'route'));
-        $this->assertSame([], $navigation['more']);
+        // Students, Results, Staff, Promotion and Enquiries have no routes until later phases.
+        $this->assertSame(['admin.dashboard', 'admin.classes.index'], array_column($navigation['tabs'], 'route'));
+        $this->assertSame(
+            ['admin.subjects.index', 'admin.sessions.index', 'admin.schemes.index', 'admin.settings.edit'],
+            array_column($navigation['more'], 'route'),
+        );
         $this->assertTrue($navigation['hasMoreTab']);
     }
 

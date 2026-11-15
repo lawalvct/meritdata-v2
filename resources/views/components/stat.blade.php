@@ -3,7 +3,7 @@
 
 <div {{ $attributes->merge(['class' => 'flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs']) }}>
     @if ($icon)
-        <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand-700">
+        <span class="hidden size-10 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand-700 sm:grid">
             <x-icon :name="$icon" />
         </span>
     @endif

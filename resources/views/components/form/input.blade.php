@@ -5,8 +5,9 @@
 @props(['name', 'label' => null, 'type' => 'text', 'value' => null, 'hint' => null, 'bag' => 'default'])
 
 @php
-    $id = $attributes->get('id', $name);
-    $error = $errors->getBag($bag)->first($name);
+    $key = str_replace(['[', ']'], ['.', ''], $name);
+    $id = $attributes->get('id', str_replace('.', '_', $key));
+    $error = $errors->getBag($bag)->first($key);
     $describedBy = collect([$hint ? "{$id}-hint" : null, $error ? "{$id}-error" : null])->filter()->implode(' ');
 @endphp
 
@@ -19,7 +20,7 @@
         id="{{ $id }}"
         name="{{ $name }}"
         type="{{ $type }}"
-        @if ($type !== 'password') value="{{ old($name, $value) }}" @endif
+        @if ($type !== 'password') value="{{ old($key, $value) }}" @endif
         @if ($error) aria-invalid="true" @endif
         @if ($describedBy) aria-describedby="{{ $describedBy }}" @endif
         {{ $attributes->except('id')->class([

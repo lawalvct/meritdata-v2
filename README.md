@@ -30,14 +30,16 @@ The old app's database is reachable on the `legacy` connection (`LEGACY_DB_*` in
 |---|---|
 | `resources/views/layouts/app.blade.php` | Portal shell: sidebar on md+, bottom tab bar on phones |
 | `resources/views/layouts/site.blade.php` | Public website shell |
-| `config/school.php` | Default school details (name, motto, address, phones) until the `settings` table exists |
+| `config/school.php` | Defaults for every school setting; values saved in Admin → Settings override them, and code reads `config('school.*')` |
+| `app/Services/CurrentTerm.php` | The active session and term; activating a term copies each class's score formula into it |
+| `app/Services/ScoreFormula.php` | Score-formula maths and checks (weights add up to 100, ABS, blank vs 0) |
 | `public/images/` | Logo, slides, gallery |
 | `storage/app/private/legacy/` | Old head signatures (`sec_sign.jpg`, `pry_sign.jpg`) for the legacy import; private, not committed |
 
 ## Demo accounts (local only)
 
-`php artisan migrate:fresh --seed` creates a Director (`director`, password from `DIRECTOR_PASSWORD` in `.env`, must change it at first sign-in) and, in the `local` environment, one account per role from `DemoUserSeeder`, all with the password `password`: `admin`, `STF/0001`, `MSDL/2026/0001` (student), `08030000001` (parent).
+`php artisan migrate:fresh --seed` seeds the four sections, three score formulas (Standard 20/20/60 is the default), the grading scale and comment bank, and a Director (`director`, password from `DIRECTOR_PASSWORD` in `.env`, must change it at first sign-in) and, in the `local` environment, one account per role from `DemoUserSeeder`, all with the password `password`: `admin`, `STF/0001`, `MSDL/2026/0001` (student), `08030000001` (parent). Locally it also adds the old app's 16 classes (KG 1 to SS 3) with subjects, sessions 2025/2026 and 2026/2027, and makes 2026/2027 1st Term active.
 
 ## Build phases
 
-See plan §12. Done so far: **Phase 0: Setup**, **Phase 1: Shell + auth**.
+See plan §12. Done so far: **Phase 0: Setup**, **Phase 1: Shell + auth**, **Phase 2: Academic setup**.

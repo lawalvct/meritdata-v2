@@ -14,10 +14,20 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        $this->call(DirectorSeeder::class);
+        $this->call([
+            SettingsSeeder::class,
+            SectionSeeder::class,
+            SchemeSeeder::class,
+            GradeSeeder::class,
+            CommentBankSeeder::class,
+            DirectorSeeder::class,
+        ]);
 
         if (app()->isLocal()) {
-            $this->call(DemoUserSeeder::class);
+            $this->call([
+                DemoUserSeeder::class,
+                DemoAcademicSeeder::class,
+            ]);
         }
     }
 }

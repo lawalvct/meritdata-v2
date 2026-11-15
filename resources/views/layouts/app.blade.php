@@ -3,7 +3,7 @@
     md+  : fixed left sidebar + top bar.
     < md : top app bar + fixed bottom tab bar (+ "More" sheet for admins).
 
-    Sections: title, heading, header-actions, term-badge, content. Stack: scripts.
+    Sections: title, heading, header-actions, content. Stack: scripts.
 --}}
 @php($navigation = auth()->user()->role->navigation())
 <!DOCTYPE html>
@@ -26,7 +26,7 @@
             </h1>
 
             @yield('header-actions')
-            @yield('term-badge')
+            <x-term-badge />
 
             <x-nav.user-menu />
         </header>

@@ -41,6 +41,30 @@ Route::middleware(['auth', 'active', 'password.changed'])->group(function () {
 
     Route::prefix('admin')->middleware('role:director,admin')->name('admin.')->group(function () {
         Route::get('/', Admin\DashboardController::class)->name('dashboard');
+
+        // Settings: school details, sections, grading scale, comment bank
+        Route::get('settings', [Admin\SettingController::class, 'edit'])->name('settings.edit');
+        Route::put('settings', [Admin\SettingController::class, 'update'])->name('settings.update');
+        Route::prefix('settings')->name('settings.')->group(function () {
+            Route::resource('sections', Admin\SectionController::class)->only(['index', 'edit', 'update']);
+            Route::get('grades', [Admin\GradeController::class, 'edit'])->name('grades.edit');
+            Route::put('grades', [Admin\GradeController::class, 'update'])->name('grades.update');
+            Route::get('comment-bank', [Admin\CommentBankController::class, 'edit'])->name('comments.edit');
+            Route::put('comment-bank', [Admin\CommentBankController::class, 'update'])->name('comments.update');
+        });
+
+        Route::resource('subjects', Admin\SubjectController::class)->except(['show']);
+
+        Route::resource('classes', Admin\ClassController::class)->except(['destroy'])->parameters(['classes' => 'schoolClass']);
+        Route::put('classes/{schoolClass}/subjects', [Admin\ClassSubjectController::class, 'update'])->name('classes.subjects.update');
+
+        Route::resource('sessions', Admin\SessionController::class)->except(['show', 'destroy'])->parameters(['sessions' => 'academicSession']);
+        Route::put('active-term', [Admin\ActiveTermController::class, 'update'])->name('active-term.update');
+
+        // Score formulas (REBUILD_PLAN §6.1)
+        Route::resource('schemes', Admin\SchemeController::class)->except(['show']);
+        Route::put('schemes/{scheme}/default', [Admin\DefaultSchemeController::class, 'update'])->name('schemes.default');
+        Route::put('schemes/{scheme}/section', [Admin\SectionSchemeController::class, 'update'])->name('schemes.section');
     });
 
     Route::prefix('staff')->middleware('role:staff,admin,director')->name('staff.')->group(function () {
