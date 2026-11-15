@@ -1,0 +1,40 @@
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+
+@theme {
+    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+        'Segoe UI Symbol', 'Noto Color Emoji';
+
+    /* School crest: navy shield + sky-blue border */
+    --color-brand-50: #eef0fb;
+    --color-brand-100: #dde1f6;
+    --color-brand-200: #bcc3ee;
+    --color-brand-300: #929ce1;
+    --color-brand-400: #6670cf;
+    --color-brand-500: #4650b8;
+    --color-brand-600: #363ea3;
+    --color-brand-700: #2e3192;
+    --color-brand-800: #262877;
+    --color-brand-900: #1f2160;
+    --color-brand-950: #13143b;
+
+    --color-sky-brand: #87d3f5;
+}
+
+@layer base {
+    [x-cloak] {
+        display: none !important;
+    }
+}
+
+/* Room under page content for the fixed bottom nav on phones (+ iOS home indicator). Use as `pb-nav md:pb-0`. */
+@utility pb-nav {
+    padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+}
+
+/* Keeps fixed bottom bars clear of the iOS home indicator. */
+@utility pb-safe-area {
+    padding-bottom: env(safe-area-inset-bottom);
+}
