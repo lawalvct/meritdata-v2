@@ -1,4 +1,4 @@
-{{-- Public website shell. Nav links appear as each page's named route is added (Phase 8). --}}
+{{-- Public website shell. Pages set `title` and `description` sections for SEO. --}}
 @php
     $links = collect([
         'site.home' => 'Home',
@@ -18,7 +18,13 @@
     @include('layouts.partials.head')
     <title>@hasSection('title')@yield('title') · @endif{{ config('school.name') }}</title>
     <meta name="description" content="@yield('description', config('school.name').': '.config('school.motto').'. Nursery, Primary and Secondary school in Badagry, Lagos.')">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="{{ config('school.name') }}">
     <meta property="og:title" content="@yield('title', config('school.name'))">
+    <meta property="og:description" content="@yield('description', config('school.motto'))">
+    <meta property="og:url" content="{{ url()->current() }}">
+    <link rel="canonical" href="{{ url()->current() }}">
+    <link rel="sitemap" type="application/xml" href="{{ route('site.sitemap') }}">
     <meta property="og:image" content="{{ asset('images/slides/slide1.jpg') }}">
 </head>
 <body class="flex min-h-full flex-col bg-white font-sans text-slate-800 antialiased">

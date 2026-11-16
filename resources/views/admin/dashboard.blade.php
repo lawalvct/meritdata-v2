@@ -61,6 +61,18 @@
             </div>
         </section>
 
+        <x-card title="Recent enquiries">
+            <x-slot:actions><x-button variant="secondary" :href="route('admin.enquiries.index')" class="h-9">Open inbox{{ $newEnquiries ? ' ('.$newEnquiries.')' : '' }}</x-button></x-slot:actions>
+            @forelse ($recentEnquiries as $enquiry)
+                <div class="flex items-center justify-between gap-3 border-t border-slate-100 py-2 text-sm first:border-0">
+                    <div class="min-w-0"><p class="truncate font-medium text-slate-900">{{ $enquiry->name }} <span class="font-normal text-slate-500">· {{ $enquiry->type === 'admission' ? 'Admission' : 'Message' }}</span></p><p class="truncate text-slate-500">{{ $enquiry->message ?: $enquiry->child_name }}</p></div>
+                    <span class="shrink-0 text-xs text-slate-400">{{ $enquiry->created_at->diffForHumans() }}</span>
+                </div>
+            @empty
+                <p class="text-sm text-slate-500">No new enquiries.</p>
+            @endforelse
+        </x-card>
+
         <x-card title="Results progress">
             <x-empty icon="chart-bar" title="Nothing to show yet">
                 Once students and scores are in, this grid shows how many scores each class has entered, with visibility and lock switches.

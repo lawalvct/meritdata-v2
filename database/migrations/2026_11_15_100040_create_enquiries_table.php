@@ -7,19 +7,24 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * Run the migrations.
+     * Contact and admission enquiries from the public website (REBUILD_PLAN §7.4).
      */
     public function up(): void
     {
         Schema::create('enquiries', function (Blueprint $table) {
             $table->id();
+            $table->enum('type', ['contact', 'admission'])->index();
+            $table->string('name');
+            $table->string('phone', 30);
+            $table->string('email')->nullable();
+            $table->string('child_name')->nullable();
+            $table->string('class_sought', 100)->nullable();
+            $table->text('message')->nullable();
+            $table->timestamp('handled_at')->nullable()->index();
             $table->timestamps();
         });
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
         Schema::dropIfExists('enquiries');

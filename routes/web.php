@@ -8,6 +8,7 @@ use App\Http\Controllers\Portal;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ProfileSignatureController;
 use App\Http\Controllers\ReportCardController;
+use App\Http\Controllers\Site;
 use App\Http\Controllers\Staff;
 use Illuminate\Support\Facades\Route;
 
@@ -15,6 +16,12 @@ use Illuminate\Support\Facades\Route;
 | Public website (REBUILD_PLAN §10). Everything after this block needs a login.
 */
 Route::view('/', 'site.home')->name('site.home');
+Route::view('/about', 'site.about')->name('site.about');
+Route::get('/admissions', [Site\PageController::class, 'admissions'])->name('site.admissions');
+Route::get('/gallery', [Site\PageController::class, 'gallery'])->name('site.gallery');
+Route::get('/contact', [Site\PageController::class, 'contact'])->name('site.contact');
+Route::get('/sitemap.xml', [Site\PageController::class, 'sitemap'])->name('site.sitemap');
+Route::post('/enquiries', [Site\EnquiryController::class, 'store'])->middleware('throttle:5,1')->name('site.enquiries.store');
 
 /*
 | Auth: no public registration; admins create every account.
@@ -81,6 +88,7 @@ Route::middleware(['auth', 'active', 'password.changed'])->group(function () {
 
         Route::get('classes/{schoolClass}/electives', [Admin\ElectiveController::class, 'edit'])->name('classes.electives.edit');
         Route::put('classes/{schoolClass}/electives', [Admin\ElectiveController::class, 'update'])->name('classes.electives.update');
+
         Route::get('results/{term?}', [Admin\ResultController::class, 'index'])->name('results.index');
         Route::put('results/{term}/visibility', [Admin\ResultController::class, 'termVisibility'])->name('results.term-visibility');
         Route::put('results/{term}/{schoolClass}/visibility', [Admin\ResultController::class, 'classVisibility'])->name('results.class-visibility');
@@ -93,6 +101,9 @@ Route::middleware(['auth', 'active', 'password.changed'])->group(function () {
 
         Route::get('promotion/{session?}', [Admin\PromotionController::class, 'index'])->name('promotion.index')->whereNumber('session');
         Route::post('promotion/{session}', [Admin\PromotionController::class, 'store'])->name('promotion.store');
+
+        Route::get('enquiries', [Admin\EnquiryController::class, 'index'])->name('enquiries.index');
+        Route::put('enquiries/{enquiry}', [Admin\EnquiryController::class, 'update'])->name('enquiries.update');
 
         Route::put('classes/{schoolClass}/lock', [Admin\ClassLockController::class, 'update'])->name('classes.lock');
         Route::get('classes/{schoolClass}/slips', [Admin\LoginSlipController::class, 'show'])->name('classes.slips.show');
