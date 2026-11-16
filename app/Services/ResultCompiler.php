@@ -28,8 +28,20 @@ class ResultCompiler
             $studentIds = Enrollment::query()
                 ->where('academic_session_id', $term->academic_session_id)
                 ->where('school_class_id', $class->id)
-                ->whereHas('student', fn ($query) => $query->where('status', 'active'))
+                // Students who later graduated still have results for the terms they were in; only withdrawn ones are left out.
+                ->whereHas('student', fn ($query) => $query->whereIn('status', ['active', 'graduated']))
                 ->pluck('student_id');
+
+            // A student who changed class mid-session is enrolled in the last class only, but their results for
+            // an earlier term belong to the earlier class. Include them there, and leave them out of the
+            // enrolment class for that term, so two compiles never fight over the same term result.
+            $scoredHere = Score::query()->where('term_id', $term->id)->where('school_class_id', $class->id)->pluck('student_id');
+            $scoredElsewhere = Score::query()->where('term_id', $term->id)->where('school_class_id', '!=', $class->id)
+                ->whereIn('student_id', $studentIds)->pluck('student_id');
+
+            $studentIds = $studentIds
+                ->reject(fn (int $id): bool => $scoredElsewhere->contains($id) && ! $scoredHere->contains($id))
+                ->merge($scoredHere)->unique()->values();
 
             $subjects = ClassSubject::query()->where('school_class_id', $class->id)->get();
             $coreIds = $subjects->where('is_elective', false)->pluck('subject_id')->all();
