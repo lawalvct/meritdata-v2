@@ -5,6 +5,7 @@
 
 @section('content')
     <x-page-header description="Students enrolled this session. Classes shown are for the active session.">
+        <x-button variant="secondary" :href="route('admin.students.export', array_filter(['q' => $filters['q'], 'class' => $filters['class'], 'status' => $filters['status']]))">Export to Excel</x-button>
         <x-button variant="secondary" :href="route('admin.students.import.create')">Import CSV</x-button>
         <x-button :href="route('admin.students.create', array_filter(['class' => $filters['class']]))">Add student</x-button>
     </x-page-header>

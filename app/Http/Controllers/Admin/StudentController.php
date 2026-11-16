@@ -9,21 +9,67 @@ use App\Models\Student;
 use App\Services\CurrentTerm;
 use App\Services\ImageStore;
 use App\Services\StudentRegistrar;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Spatie\SimpleExcel\SimpleExcelWriter;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class StudentController extends Controller
 {
     public function index(Request $request, CurrentTerm $currentTerm): View
     {
+        ['query' => $query, 'filters' => $filters] = $this->filtered($request, $currentTerm);
+
+        return view('admin.students.index', [
+            'students' => $query->paginate(25)->withQueryString(),
+            'classes' => SchoolClass::query()->ordered()->pluck('name', 'id'),
+            'filters' => $filters,
+        ]);
+    }
+
+    /**
+     * Download the students matching the current filters (search, class, status) as an Excel file.
+     */
+    public function export(Request $request, CurrentTerm $currentTerm): BinaryFileResponse
+    {
+        ['query' => $query] = $this->filtered($request, $currentTerm);
+
+        $path = tempnam(sys_get_temp_dir(), 'students').'.xlsx';
+        $writer = SimpleExcelWriter::create($path)->noHeaderRow();
+        $writer->addRow(['Admission no', 'Surname', 'First name', 'Middle name', 'Gender', 'Class', 'Status', 'Date of birth', 'Religion', 'Address', 'Parent', 'Parent phone', 'Parent email']);
+
+        $query->with('guardians')->lazy(200)->each(function (Student $student) use ($writer): void {
+            $parent = $student->guardians->firstWhere('pivot.is_primary', 1) ?? $student->guardians->first();
+
+            $writer->addRow([
+                $student->admission_no, $student->last_name, $student->first_name, $student->middle_name,
+                $student->gender ? ucfirst($student->gender) : '', $student->enrollments->first()?->schoolClass->name,
+                ucfirst($student->status), $student->date_of_birth?->format('Y-m-d'), $student->religion, $student->address,
+                $parent?->name, $parent?->phone, $parent?->email,
+            ]);
+        });
+
+        $writer->close();
+
+        return response()->download($path, 'students-'.now()->format('Y-m-d').'.xlsx')->deleteFileAfterSend();
+    }
+
+    /**
+     * The student list query for the filters in the request, and the filter values for the form.
+     *
+     * @return array{query: Builder<Student>, filters: array{q: string, status: string, class: int|null}}
+     */
+    private function filtered(Request $request, CurrentTerm $currentTerm): array
+    {
         $sessionId = $currentTerm->session()?->id;
         $search = trim((string) $request->query('q'));
-        $status = $request->query('status', 'active');
+        $status = (string) $request->query('status', 'active');
         $classId = $request->integer('class') ?: null;
 
-        $students = Student::query()
+        $query = Student::query()
             ->with(['enrollments' => fn ($query) => $query->where('academic_session_id', $sessionId)->with('schoolClass')])
             ->when($status !== 'all', fn ($query) => $query->where('status', $status))
             ->when($classId, fn ($query) => $query->whereHas('enrollments', fn ($query) => $query
@@ -32,15 +78,9 @@ class StudentController extends Controller
                 ->where('first_name', 'like', "%{$search}%")
                 ->orWhere('last_name', 'like', "%{$search}%")
                 ->orWhere('admission_no', 'like', "%{$search}%")))
-            ->orderBy('last_name')->orderBy('first_name')
-            ->paginate(25)
-            ->withQueryString();
+            ->orderBy('last_name')->orderBy('first_name');
 
-        return view('admin.students.index', [
-            'students' => $students,
-            'classes' => SchoolClass::query()->ordered()->pluck('name', 'id'),
-            'filters' => ['q' => $search, 'status' => $status, 'class' => $classId],
-        ]);
+        return ['query' => $query, 'filters' => ['q' => $search, 'status' => $status, 'class' => $classId]];
     }
 
     public function create(Request $request): View

@@ -74,6 +74,7 @@ Route::middleware(['auth', 'active', 'password.changed'])->group(function () {
         Route::delete('settings/sections/{section}/signature', [Admin\SectionSignatureController::class, 'destroy'])->name('settings.sections.signature.destroy');
 
         // People
+        Route::get('students/export', [Admin\StudentController::class, 'export'])->name('students.export');
         Route::get('students/import', [Admin\StudentImportController::class, 'create'])->name('students.import.create');
         Route::get('students/import/template', [Admin\StudentImportController::class, 'template'])->name('students.import.template');
         Route::post('students/import/preview', [Admin\StudentImportController::class, 'preview'])->name('students.import.preview');

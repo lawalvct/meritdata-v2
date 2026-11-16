@@ -12,6 +12,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
+use Spatie\SimpleExcel\SimpleExcelReader;
 use Tests\Concerns\InteractsWithSchool;
 use Tests\TestCase;
 
@@ -169,5 +170,31 @@ class StudentControllerTest extends TestCase
         $this->actingAs($this->admin())->get(route('admin.students.create'))->assertOk();
         $this->actingAs($this->admin())->get(route('admin.students.show', $student))->assertOk()->assertSee($student->admission_no);
         $this->actingAs($this->admin())->get(route('admin.students.edit', $student))->assertOk();
+    }
+
+    public function test_export_downloads_the_filtered_list_as_excel_with_parent_details(): void
+    {
+        $this->activateTerm();
+        $sessionId = config('school.active_session_id');
+        $a = SchoolClass::factory()->create(['name' => 'JSS 1']);
+        $b = SchoolClass::factory()->create(['name' => 'JSS 2']);
+        $inA = Student::factory()->create(['first_name' => 'Zainab', 'last_name' => 'Yusuf', 'gender' => 'female']);
+        $inB = Student::factory()->create(['first_name' => 'Peter', 'last_name' => 'Obi']);
+        Enrollment::factory()->create(['student_id' => $inA->id, 'academic_session_id' => $sessionId, 'school_class_id' => $a->id]);
+        Enrollment::factory()->create(['student_id' => $inB->id, 'academic_session_id' => $sessionId, 'school_class_id' => $b->id]);
+        $inA->guardians()->attach(Guardian::factory()->create(['name' => 'Mrs Yusuf', 'phone' => '08031234567'])->id, ['relationship' => 'mother', 'is_primary' => true]);
+
+        $response = $this->actingAs($this->admin())->get(route('admin.students.export', ['class' => $a->id]))->assertOk();
+        $rows = SimpleExcelReader::create($response->baseResponse->getFile()->getPathname(), 'xlsx')->noHeaderRow()->getRows()->all();
+
+        $this->assertSame(['Admission no', 'Surname', 'First name'], array_slice($rows[0], 0, 3));
+        $this->assertCount(2, $rows, 'header plus only the JSS 1 student');
+        $this->assertSame([$inA->admission_no, 'Yusuf', 'Zainab', '', 'Female', 'JSS 1'], array_slice($rows[1], 0, 6));
+        $this->assertSame(['Mrs Yusuf', '08031234567'], [$rows[1][10], $rows[1][11]]);
+    }
+
+    public function test_export_is_for_administrators_only(): void
+    {
+        $this->actingAs(User::factory()->staff()->create())->get(route('admin.students.export'))->assertForbidden();
     }
 }
