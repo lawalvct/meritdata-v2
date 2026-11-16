@@ -91,6 +91,9 @@ Route::middleware(['auth', 'active', 'password.changed'])->group(function () {
         Route::get('results/{term}/{schoolClass}/head-remarks', [Admin\HeadRemarkController::class, 'edit'])->name('results.head-remarks.edit');
         Route::put('results/{term}/{schoolClass}/head-remarks', [Admin\HeadRemarkController::class, 'update'])->name('results.head-remarks.update');
 
+        Route::get('promotion/{session?}', [Admin\PromotionController::class, 'index'])->name('promotion.index')->whereNumber('session');
+        Route::post('promotion/{session}', [Admin\PromotionController::class, 'store'])->name('promotion.store');
+
         Route::put('classes/{schoolClass}/lock', [Admin\ClassLockController::class, 'update'])->name('classes.lock');
         Route::get('classes/{schoolClass}/slips', [Admin\LoginSlipController::class, 'show'])->name('classes.slips.show');
         Route::post('classes/{schoolClass}/slips', [Admin\LoginSlipController::class, 'store'])->name('classes.slips.store');

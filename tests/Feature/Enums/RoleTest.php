@@ -15,10 +15,10 @@ class RoleTest extends TestCase
     {
         $navigation = Role::Admin->navigation();
 
-        // Promotion and Enquiries have no routes until later phases.
+        // Enquiries have no routes until later phases.
         $this->assertSame(['admin.dashboard', 'admin.students.index', 'admin.results.index', 'admin.classes.index'], array_column($navigation['tabs'], 'route'));
         $this->assertSame(
-            ['admin.staff.index', 'admin.subjects.index', 'admin.sessions.index', 'admin.schemes.index', 'admin.settings.edit'],
+            ['admin.staff.index', 'admin.subjects.index', 'admin.sessions.index', 'admin.schemes.index', 'admin.promotion.index', 'admin.settings.edit'],
             array_column($navigation['more'], 'route'),
         );
         $this->assertTrue($navigation['hasMoreTab']);
