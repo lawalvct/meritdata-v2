@@ -4,7 +4,9 @@ namespace App\Providers;
 
 use App\Models\ClassSubject;
 use App\Models\Setting;
+use App\Models\TermResult;
 use App\Policies\ScorePolicy;
+use App\Policies\TermResultPolicy;
 use App\Services\CurrentTerm;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Gate;
@@ -20,6 +22,7 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->scoped(CurrentTerm::class);
         Gate::policy(ClassSubject::class, ScorePolicy::class);
+        Gate::policy(TermResult::class, TermResultPolicy::class);
     }
 
     /**

@@ -7,6 +7,7 @@ use App\Http\Controllers\DashboardRedirectController;
 use App\Http\Controllers\Portal;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ProfileSignatureController;
+use App\Http\Controllers\ReportCardController;
 use App\Http\Controllers\Staff;
 use Illuminate\Support\Facades\Route;
 
@@ -37,6 +38,10 @@ Route::middleware(['auth', 'active'])->group(function () {
 */
 Route::middleware(['auth', 'active', 'password.changed'])->group(function () {
     Route::get('dashboard', DashboardRedirectController::class)->name('dashboard');
+
+    Route::get('report-cards/{termResult}', [ReportCardController::class, 'show'])->name('report-cards.show');
+    Route::get('report-cards/{termResult}/pdf', [ReportCardController::class, 'pdf'])->name('report-cards.pdf');
+    Route::get('report-cards/class/{term}/{schoolClass}', [ReportCardController::class, 'classPdf'])->name('report-cards.class');
 
     Route::get('profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('profile/signature', [ProfileSignatureController::class, 'update'])->name('profile.signature.update');
@@ -76,6 +81,16 @@ Route::middleware(['auth', 'active', 'password.changed'])->group(function () {
 
         Route::get('classes/{schoolClass}/electives', [Admin\ElectiveController::class, 'edit'])->name('classes.electives.edit');
         Route::put('classes/{schoolClass}/electives', [Admin\ElectiveController::class, 'update'])->name('classes.electives.update');
+        Route::get('results/{term?}', [Admin\ResultController::class, 'index'])->name('results.index');
+        Route::put('results/{term}/visibility', [Admin\ResultController::class, 'termVisibility'])->name('results.term-visibility');
+        Route::put('results/{term}/{schoolClass}/visibility', [Admin\ResultController::class, 'classVisibility'])->name('results.class-visibility');
+        Route::put('results/{term}/{schoolClass}/lock', [Admin\ResultController::class, 'lock'])->name('results.lock');
+        Route::post('results/{term}/{schoolClass}/recalculate', [Admin\ResultController::class, 'recalculate'])->name('results.recalculate');
+        Route::get('results/{term}/{schoolClass}/broadsheet', [Admin\BroadsheetController::class, 'show'])->name('results.broadsheet');
+        Route::get('results/{term}/{schoolClass}/broadsheet/export', [Admin\BroadsheetController::class, 'export'])->name('results.broadsheet.export');
+        Route::get('results/{term}/{schoolClass}/head-remarks', [Admin\HeadRemarkController::class, 'edit'])->name('results.head-remarks.edit');
+        Route::put('results/{term}/{schoolClass}/head-remarks', [Admin\HeadRemarkController::class, 'update'])->name('results.head-remarks.update');
+
         Route::put('classes/{schoolClass}/lock', [Admin\ClassLockController::class, 'update'])->name('classes.lock');
         Route::get('classes/{schoolClass}/slips', [Admin\LoginSlipController::class, 'show'])->name('classes.slips.show');
         Route::post('classes/{schoolClass}/slips', [Admin\LoginSlipController::class, 'store'])->name('classes.slips.store');

@@ -18,7 +18,7 @@ use Illuminate\Validation\ValidationException;
  */
 class ScoreSheet
 {
-    public function __construct(private CurrentTerm $currentTerm) {}
+    public function __construct(private CurrentTerm $currentTerm, private ResultCompiler $compiler) {}
 
     /**
      * The user's class-subjects for the active term with entry progress, for the My Subjects cards.
@@ -220,6 +220,8 @@ class ScoreSheet
                 $changed++;
             }
         });
+
+        $this->compiler->compile($classTerm);
 
         return $changed;
     }

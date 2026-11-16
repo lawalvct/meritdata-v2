@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Staff;
 
 use App\Http\Controllers\Controller;
+use App\Models\CommentBank;
 use App\Models\Enrollment;
 use App\Models\SchoolClass;
 use App\Models\TermResult;
@@ -34,6 +35,7 @@ class ClassTeacherController extends Controller
         $classTerm = $this->currentTerm->classTermFor($class)->load('term');
         $term = $classTerm->term;
         $enrollments = $this->enrollments($class);
+        $bank = CommentBank::query()->get();
         $results = TermResult::query()->where('term_id', $term->id)->whereIn('student_id', $enrollments->pluck('student_id'))->get()->keyBy('student_id');
 
         return view('staff.my-class.edit', [
@@ -44,7 +46,7 @@ class ClassTeacherController extends Controller
             'rows' => $enrollments->map(fn (Enrollment $enrollment): array => [
                 'student' => $enrollment->student,
                 'present' => old("rows.{$enrollment->student_id}.times_present", $results->get($enrollment->student_id)?->times_present),
-                'remark' => old("rows.{$enrollment->student_id}.teacher_remark", $results->get($enrollment->student_id)?->teacher_remark),
+                'remark' => old("rows.{$enrollment->student_id}.teacher_remark", $results->get($enrollment->student_id)?->teacher_remark ?? $this->suggested($results->get($enrollment->student_id), $bank)),
             ]),
         ]);
     }
@@ -84,6 +86,20 @@ class ClassTeacherController extends Controller
     /**
      * @return Collection<int, SchoolClass>
      */
+    /**
+     * The comment bank's remark for the student's average (shown pre-filled, saved only if the teacher saves).
+     *
+     * @param  Collection<int, CommentBank>  $bank
+     */
+    private function suggested(?TermResult $result, $bank): ?string
+    {
+        if (! $result || $result->subjects_counted === 0) {
+            return null;
+        }
+
+        return $bank->first(fn (CommentBank $row): bool => $result->average >= $row->min_avg && $result->average <= $row->max_avg)?->teacher_comment;
+    }
+
     private function classesFor(Request $request)
     {
         return SchoolClass::query()->active()
