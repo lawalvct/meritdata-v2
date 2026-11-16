@@ -26,6 +26,16 @@ class TermResult extends Model
     }
 
     /**
+     * The class the student was in that term (not today's class).
+     *
+     * @return BelongsTo<SchoolClass, $this>
+     */
+    public function schoolClass(): BelongsTo
+    {
+        return $this->belongsTo(SchoolClass::class);
+    }
+
+    /**
      * @return BelongsTo<Term, $this>
      */
     public function term(): BelongsTo

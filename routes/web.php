@@ -122,5 +122,6 @@ Route::middleware(['auth', 'active', 'password.changed'])->group(function () {
 
     Route::prefix('portal')->middleware('role:student,parent')->name('portal.')->group(function () {
         Route::get('/', Portal\DashboardController::class)->name('dashboard');
+        Route::get('results', [Portal\ResultController::class, 'index'])->name('results.index');
     });
 });
