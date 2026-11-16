@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Admin;
 
 use App\Enums\Role;
 use App\Http\Controllers\Controller;
+use App\Models\ClassSubject;
+use App\Models\SchoolClass;
 use App\Models\Staff;
 use App\Models\User;
 use App\Services\ImageStore;
@@ -82,6 +84,21 @@ class StaffController extends Controller
             'roles' => $this->assignableRoles(),
             'signature' => $images->dataUri($staff->signature_path),
             'photo' => $images->dataUri($staff->photo_path),
+            'subjectsTaught' => ClassSubject::query()->with(['subject', 'schoolClass'])->where('teacher_id', $staff->user_id)->get()
+                ->sortBy(fn (ClassSubject $cs): string => sprintf('%03d', $cs->schoolClass->level).$cs->sort_order)->values(),
+            'classesTaught' => SchoolClass::query()->where('class_teacher_id', $staff->user_id)->ordered()->get(),
+            'classOptions' => SchoolClass::query()->active()->ordered()->with(['classSubjects.subject', 'classSubjects.teacher'])->get()
+                ->map(fn (SchoolClass $class): array => [
+                    'id' => $class->id,
+                    'name' => $class->name,
+                    'teacher' => $class->classTeacher?->name,
+                    'subjects' => $class->classSubjects->map(fn (ClassSubject $cs): array => [
+                        'id' => $cs->id,
+                        'name' => $cs->subject->name,
+                        'teacher' => $cs->teacher?->name,
+                        'mine' => $cs->teacher_id === $staff->user_id,
+                    ])->values()->all(),
+                ])->all(),
         ]);
     }
 

@@ -83,6 +83,10 @@ Route::middleware(['auth', 'active', 'password.changed'])->group(function () {
 
         Route::resource('staff', Admin\StaffController::class)->except(['show', 'destroy'])->parameters(['staff' => 'staff']);
         Route::put('staff/{staff}/password', [Admin\StaffController::class, 'resetPassword'])->name('staff.password');
+        Route::post('staff/{staff}/subjects', [Admin\StaffAssignmentController::class, 'storeSubject'])->name('staff.subjects.store');
+        Route::delete('staff/{staff}/subjects/{classSubject}', [Admin\StaffAssignmentController::class, 'destroySubject'])->name('staff.subjects.destroy');
+        Route::post('staff/{staff}/class', [Admin\StaffAssignmentController::class, 'storeClass'])->name('staff.class.store');
+        Route::delete('staff/{staff}/class/{schoolClass}', [Admin\StaffAssignmentController::class, 'destroyClass'])->name('staff.class.destroy');
         Route::put('staff/{staff}/signature', [Admin\StaffSignatureController::class, 'update'])->name('staff.signature.update');
         Route::delete('staff/{staff}/signature', [Admin\StaffSignatureController::class, 'destroy'])->name('staff.signature.destroy');
 
