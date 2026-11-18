@@ -1,0 +1,130 @@
+@layer components {
+    .site-page {
+        background: #faf9f6;
+        color: var(--color-brand-950);
+    }
+
+    .site-page ::selection {
+        background: var(--color-sky-brand);
+        color: var(--color-brand-950);
+    }
+
+    .site-page :where(a, button, summary):focus-visible {
+        outline: 3px solid var(--color-brand-500);
+        outline-offset: 5px;
+    }
+
+    .site-shell {
+        @apply mx-auto w-full max-w-7xl px-5 sm:px-8 lg:px-12;
+    }
+
+    .site-section {
+        @apply py-16 sm:py-20 lg:py-24;
+    }
+
+    .site-display {
+        font-family: Georgia, 'Times New Roman', serif;
+        font-weight: 400;
+        letter-spacing: -0.045em;
+        text-wrap: balance;
+    }
+
+    .site-eyebrow {
+        @apply flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.18em] text-brand-700;
+    }
+
+    .site-eyebrow::before {
+        content: '';
+        width: 1.5rem;
+        height: 2px;
+        background: currentColor;
+    }
+
+    .site-button {
+        @apply inline-flex min-h-12 items-center justify-center gap-3 rounded-lg border border-transparent bg-brand-800 px-6 py-3 text-sm font-semibold text-white transition duration-200 hover:bg-brand-950;
+    }
+
+    .site-button-light {
+        @apply border-white/25 bg-white text-brand-950 hover:bg-sky-brand;
+    }
+
+    .site-button-outline {
+        @apply border-brand-200 bg-transparent text-brand-900 hover:border-brand-800 hover:bg-brand-50;
+    }
+
+    .site-text-link {
+        @apply inline-flex min-h-11 items-center gap-3 text-sm font-semibold text-brand-800 underline-offset-4 hover:underline;
+    }
+
+    .site-nav-link {
+        @apply relative flex min-h-11 items-center px-3 text-sm font-medium text-slate-600 transition hover:text-brand-800;
+    }
+
+    .site-nav-link[aria-current='page'] {
+        @apply text-brand-800;
+    }
+
+    .site-nav-link[aria-current='page']::after {
+        content: '';
+        position: absolute;
+        bottom: 0;
+        left: 0.75rem;
+        right: 0.75rem;
+        height: 2px;
+        background: var(--color-brand-700);
+    }
+
+    .site-hero-photo {
+        border-radius: 7rem 1.25rem 1.25rem 1.25rem;
+    }
+
+    .site-form :where(input:not([type='hidden']), select, textarea) {
+        @apply rounded-lg bg-slate-50/70 shadow-none;
+    }
+
+    .site-form :where(input:not([type='hidden']), select) {
+        min-height: 3rem;
+    }
+
+    .site-faq summary::-webkit-details-marker {
+        display: none;
+    }
+
+    .site-faq[open] summary svg {
+        transform: rotate(180deg);
+    }
+
+    .site-lightbox {
+        width: 100%;
+        height: 100%;
+        max-width: none;
+        max-height: none;
+        padding: 1rem;
+        border: 0;
+        color: white;
+        background: rgb(10 12 30 / 96%);
+    }
+
+    .site-lightbox[open] {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .site-lightbox::backdrop {
+        background: rgb(10 12 30 / 80%);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html:has(.site-page) {
+        scroll-behavior: auto;
+    }
+
+    .site-page *,
+    .site-page *::before,
+    .site-page *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+    }
+}
