@@ -48,9 +48,9 @@
         </form>
 
         @if ($staff->exists)
-            <div class="flex flex-col gap-5">
-                <x-card title="Teaching assignments" description="The classes and subjects this person teaches. They enter scores only for these."
-                        x-data="{ classId: '', classes: @js($classOptions), get subjects() { return (this.classes.find(c => c.id == this.classId)?.subjects ?? []) } }">
+            <div class="flex flex-col gap-5"
+                 x-data="{ classId: '', classes: @js($classOptions), get subjects() { return (this.classes.find(c => c.id == this.classId)?.subjects ?? []) } }">
+                <x-card title="Teaching assignments" description="The classes and subjects this person teaches. They enter scores only for these.">
                     <p class="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Subjects</p>
                     @forelse ($subjectsTaught as $taught)
                         <div class="flex items-center justify-between gap-2 border-t border-slate-100 py-1.5 text-sm first:border-0">

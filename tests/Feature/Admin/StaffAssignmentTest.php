@@ -15,6 +15,21 @@ class StaffAssignmentTest extends TestCase
 {
     use InteractsWithSchool, RefreshDatabase;
 
+    public function test_staff_edit_provides_class_and_subject_options_for_assignments(): void
+    {
+        $staff = Staff::factory()->create();
+        $class = SchoolClass::factory()->create(['name' => 'JSS 1']);
+        ClassSubject::query()->create([
+            'school_class_id' => $class->id,
+            'subject_id' => Subject::factory()->create(['name' => 'Physics'])->id,
+        ]);
+
+        $this->actingAs($this->admin())->get(route('admin.staff.edit', $staff))
+            ->assertOk()
+            ->assertSeeHtml('classes: JSON.parse(')
+            ->assertSee(['JSS 1', 'Physics']);
+    }
+
     public function test_admin_assigns_and_removes_a_subject_from_the_staff_page(): void
     {
         $staff = Staff::factory()->create();
