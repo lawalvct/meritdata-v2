@@ -8,6 +8,7 @@ use App\Models\Enrollment;
 use App\Models\Grade;
 use App\Models\Guardian;
 use App\Models\SchoolClass;
+use App\Models\Score;
 use App\Models\Section;
 use App\Models\Setting;
 use App\Models\Student;
@@ -21,6 +22,8 @@ use App\Services\ScoreSheet;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use Tests\Concerns\InteractsWithSchool;
 use Tests\TestCase;
 
@@ -133,6 +136,41 @@ class ReportCardTest extends TestCase
         $all = $this->actingAs($admin)->get(route('report-cards.class', [$this->term, $this->class]))->assertOk();
         $this->assertStringStartsWith('%PDF', $all->getContent());
         $this->assertStringContainsString('jss-1-1st-term-20262027.pdf', $all->headers->get('content-disposition'));
+    }
+
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function test_large_class_download_includes_every_third_term_report_within_128_mb(): void
+    {
+        ini_set('memory_limit', '128M');
+
+        $term = $this->term->academicSession->terms()->where('term', 3)->firstOrFail();
+        app(CurrentTerm::class)->classTermFor($this->class, $term);
+        $subjects = Subject::factory()->count(18)->create();
+        $scoreSubjects = $subjects->map(fn (Subject $subject): array => ['subject_id' => $subject->id])->all();
+        $students = Student::factory()->count(41)->create();
+
+        foreach ($subjects as $subject) {
+            ClassSubject::query()->create(['school_class_id' => $this->class->id, 'subject_id' => $subject->id]);
+        }
+
+        foreach ($students as $student) {
+            TermResult::query()->create([
+                'student_id' => $student->id,
+                'term_id' => $term->id,
+                'school_class_id' => $this->class->id,
+                'subjects_counted' => $subjects->count(),
+                'average' => 50,
+                'total' => 900,
+            ]);
+            Score::factory()->count($subjects->count())->sequence(...$scoreSubjects)
+                ->create(['student_id' => $student->id, 'term_id' => $term->id, 'school_class_id' => $this->class->id]);
+        }
+
+        $response = $this->actingAs($this->admin())->get(route('report-cards.class', [$term, $this->class]))
+            ->assertOk()->assertDownload('jss-1-3rd-term-20262027.pdf');
+
+        $this->assertSame(41, preg_match_all('~/Type /Page\b~', $response->getContent()));
     }
 
     public function test_class_pdf_is_for_admins_and_that_classs_teacher_only(): void

@@ -37,8 +37,8 @@ class ResultControllerTest extends TestCase
         app(CurrentTerm::class)->classTermFor($this->class);
 
         $teacher = User::factory()->staff()->create();
-        $maths = ClassSubject::query()->create(['school_class_id' => $this->class->id, 'subject_id' => Subject::factory()->create(['code' => 'MTH'])->id, 'teacher_id' => $teacher->id]);
-        ClassSubject::query()->create(['school_class_id' => $this->class->id, 'subject_id' => Subject::factory()->create(['code' => 'ENG'])->id]);
+        $maths = ClassSubject::query()->create(['school_class_id' => $this->class->id, 'subject_id' => Subject::factory()->create(['name' => 'Mathematics', 'code' => 'MTH'])->id, 'teacher_id' => $teacher->id, 'sort_order' => 1]);
+        ClassSubject::query()->create(['school_class_id' => $this->class->id, 'subject_id' => Subject::factory()->create(['name' => 'English Language', 'code' => 'ENG'])->id, 'sort_order' => 2]);
 
         $rows = [];
         foreach ([['Zed', 'Adamu', 18, 15, 50], ['Amy', 'Bello', 10, 10, 30]] as [$first, $last, $a, $b, $c]) {
@@ -94,19 +94,29 @@ class ResultControllerTest extends TestCase
         $this->actingAs($staff)->get(route('admin.results.index'))->assertForbidden();
         $this->actingAs($staff)->put(route('admin.results.term-visibility', $this->term))->assertForbidden();
         $this->actingAs($staff)->get(route('admin.results.broadsheet', [$this->term, $this->class]))->assertForbidden();
+        $this->actingAs($staff)->get(route('admin.results.broadsheet.pdf', [$this->term, $this->class]))->assertForbidden();
     }
 
     public function test_broadsheet_ranks_students_and_exports_to_excel(): void
     {
         $this->actingAs($this->admin())->get(route('admin.results.broadsheet', [$this->term, $this->class]))
-            ->assertOk()->assertSeeInOrder(['Adamu Zed', 'Bello Amy'])->assertSee('MTH')->assertSee('Provisional');
+            ->assertOk()->assertSeeInOrder(['Adamu Zed', 'Bello Amy'])->assertSeeText(['Mathematics', 'English Language', 'Download PDF', 'Provisional']);
 
         $response = $this->actingAs($this->admin())->get(route('admin.results.broadsheet.export', [$this->term, $this->class]))->assertOk();
         $rows = SimpleExcelReader::create($response->baseResponse->getFile()->getPathname(), 'xlsx')->noHeaderRow()->getRows()->all();
 
         $this->assertSame(['Pos', 'Admission no', 'Name'], array_slice($rows[0], 0, 3));
+        $this->assertSame(['MTH', 'ENG'], array_slice($rows[0], 3, 2));
         $this->assertSame(1, $rows[1][0]);
         $this->assertCount(3, $rows);
+    }
+
+    public function test_broadsheet_download_is_an_a4_landscape_pdf(): void
+    {
+        $response = $this->actingAs($this->admin())->get(route('admin.results.broadsheet.pdf', [$this->term, $this->class]))
+            ->assertOk()->assertHeader('Content-Type', 'application/pdf')->assertDownload('jss-2-1st-term-broadsheet.pdf');
+
+        $this->assertStringContainsString('/MediaBox [0.000 0.000 841.890 595.280]', $response->getContent());
     }
 
     public function test_head_remarks_are_prefilled_from_the_comment_bank_and_saved(): void

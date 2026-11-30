@@ -18,6 +18,8 @@ use Illuminate\View\View;
  */
 class ReportCardController extends Controller
 {
+    private const int CARDS_PER_PDF_BATCH = 5;
+
     public function __construct(private ReportCardData $data) {}
 
     public function show(Request $request, TermResult $termResult): View
@@ -55,12 +57,27 @@ class ReportCardController extends Controller
     }
 
     /**
-     * @param  list<array<string, mixed>>  $cards
+     * @param  non-empty-list<array<string, mixed>>  $cards
      */
     private function render(array $cards, string $name): Response
     {
-        return Pdf::loadView('reports.pdf', ['cards' => $cards, 'title' => 'Report cards'])
-            ->setPaper('a4')
-            ->download(str($name)->slug().'.pdf');
+        // Keep the PDF pages on one canvas while each batch uses a fresh layout.
+        $canvas = Pdf::setPaper('a4')->getDomPDF()->getCanvas();
+
+        foreach (array_chunk($cards, self::CARDS_PER_PDF_BATCH) as $index => $batch) {
+            if ($index > 0) {
+                unset($pdf, $renderer);
+                gc_collect_cycles();
+                $canvas->new_page();
+            }
+
+            $pdf = Pdf::loadView('reports.pdf', ['cards' => $batch, 'title' => 'Report cards']);
+            $renderer = $pdf->getDomPDF();
+            $renderer->setCanvas($canvas);
+            $renderer->getFontMetrics()->setCanvas($canvas);
+            $pdf->render();
+        }
+
+        return $pdf->download(str($name)->slug().'.pdf');
     }
 }

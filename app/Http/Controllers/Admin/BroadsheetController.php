@@ -9,6 +9,8 @@ use App\Models\SchoolClass;
 use App\Models\Score;
 use App\Models\Term;
 use App\Models\TermResult;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Http\Response;
 use Illuminate\Support\Collection;
 use Illuminate\View\View;
 use Spatie\SimpleExcel\SimpleExcelWriter;
@@ -22,6 +24,16 @@ class BroadsheetController extends Controller
     public function show(Term $term, SchoolClass $schoolClass): View
     {
         return view('admin.results.broadsheet', [...$this->matrix($term, $schoolClass), 'term' => $term->load('academicSession'), 'class' => $schoolClass]);
+    }
+
+    public function pdf(Term $term, SchoolClass $schoolClass): Response
+    {
+        return Pdf::loadView('pdf.broadsheet', [
+            ...$this->matrix($term, $schoolClass),
+            'term' => $term->load('academicSession'),
+            'class' => $schoolClass,
+        ])->setPaper('a4', 'landscape')
+            ->download(str("{$schoolClass->name} {$term->name} broadsheet")->slug().'.pdf');
     }
 
     public function export(Term $term, SchoolClass $schoolClass): BinaryFileResponse

@@ -100,6 +100,7 @@ Route::middleware(['auth', 'active', 'password.changed'])->group(function () {
         Route::put('results/{term}/{schoolClass}/lock', [Admin\ResultController::class, 'lock'])->name('results.lock');
         Route::post('results/{term}/{schoolClass}/recalculate', [Admin\ResultController::class, 'recalculate'])->name('results.recalculate');
         Route::get('results/{term}/{schoolClass}/broadsheet', [Admin\BroadsheetController::class, 'show'])->name('results.broadsheet');
+        Route::get('results/{term}/{schoolClass}/broadsheet/pdf', [Admin\BroadsheetController::class, 'pdf'])->name('results.broadsheet.pdf');
         Route::get('results/{term}/{schoolClass}/broadsheet/export', [Admin\BroadsheetController::class, 'export'])->name('results.broadsheet.export');
         Route::get('results/{term}/{schoolClass}/head-remarks', [Admin\HeadRemarkController::class, 'edit'])->name('results.head-remarks.edit');
         Route::put('results/{term}/{schoolClass}/head-remarks', [Admin\HeadRemarkController::class, 'update'])->name('results.head-remarks.update');

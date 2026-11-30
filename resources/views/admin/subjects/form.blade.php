@@ -16,7 +16,7 @@
             <div class="flex flex-col gap-4">
                 <x-form.input name="name" label="Subject name" :value="$subject->name" required autofocus />
                 <x-form.input name="code" label="Short code" :value="$subject->code" maxlength="10" autocapitalize="characters"
-                              hint="Letters and numbers, e.g. MTH. Used in spreadsheets and the broadsheet." required />
+                              hint="Letters and numbers, e.g. MTH. Used in spreadsheets." required />
                 <div>
                     <input type="hidden" name="is_active" value="0">
                     <x-form.checkbox name="is_active" label="Active (can be offered by classes)" :checked="$subject->is_active" />

@@ -5,6 +5,7 @@
 
 @section('content')
     <x-page-header :back="route('admin.results.index', $term)" back-label="Results" :description="$term->label.'. Subject totals out of 100; a dash means not entered.'">
+        <x-button variant="secondary" :href="route('admin.results.broadsheet.pdf', [$term, $class])" class="h-10">Download PDF</x-button>
         <x-button variant="secondary" :href="route('admin.results.broadsheet.export', [$term, $class])" class="h-10">Download Excel</x-button>
     </x-page-header>
 
@@ -17,7 +18,11 @@
                     <tr>
                         <th class="px-3 py-2.5 text-left">Pos</th>
                         <th class="sticky left-0 bg-slate-50 px-3 py-2.5 text-left">Student</th>
-                        @foreach ($subjects as $cs) <th class="px-2 py-2.5 text-center" title="{{ $cs->subject->name }}">{{ $cs->subject->code }}</th> @endforeach
+                        @foreach ($subjects as $cs)
+                            <th scope="col" class="min-w-10 border-x border-slate-200 px-2 py-2.5 text-center align-bottom normal-case tracking-normal">
+                                <span class="inline-block max-h-48 rotate-180 wrap-anywhere [writing-mode:vertical-rl]">{{ $cs->subject->name }}</span>
+                            </th>
+                        @endforeach
                         <th class="px-3 py-2.5 text-right">Total</th><th class="px-3 py-2.5 text-right">Avg</th>
                     </tr>
                 </thead>
