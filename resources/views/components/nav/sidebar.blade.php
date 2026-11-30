@@ -9,7 +9,7 @@
         <span class="text-sm font-semibold leading-tight text-white">{{ config('school.name') }}</span>
     </a>
 
-    <nav class="flex-1 overflow-y-auto px-3 pb-4" aria-label="Main">
+    <nav class="flex-1 overflow-y-auto px-3 pb-4 scrollbar-thin scrollbar-track-brand-800 scrollbar-thumb-brand-300 forced-colors:scrollbar-auto" aria-label="Main">
         <ul class="flex flex-col gap-0.5">
             @foreach ($navigation['tabs'] as $item)
                 <li><x-nav.sidebar-link :item="$item" /></li>
