@@ -13,7 +13,9 @@ use App\Services\CurrentTerm;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class ClassController extends Controller
@@ -43,11 +45,17 @@ class ClassController extends Controller
 
     public function store(Request $request, CurrentTerm $currentTerm): RedirectResponse
     {
-        $schoolClass = SchoolClass::query()->create($this->validated($request));
+        $data = $this->validated($request);
+        $schoolClass = DB::transaction(function () use ($data, $currentTerm): SchoolClass {
+            $this->lockClassTeacher($data['class_teacher_id'] ?? null);
+            $schoolClass = SchoolClass::query()->create($data);
 
-        if ($schoolClass->is_active) {
-            $currentTerm->classTermFor($schoolClass);
-        }
+            if ($schoolClass->is_active) {
+                $currentTerm->classTermFor($schoolClass);
+            }
+
+            return $schoolClass;
+        });
 
         return redirect()->route('admin.classes.show', $schoolClass)
             ->with('status', "{$schoolClass->name} added. Now choose the subjects it offers.");
@@ -79,20 +87,25 @@ class ClassController extends Controller
 
     public function update(Request $request, SchoolClass $schoolClass, CurrentTerm $currentTerm): RedirectResponse
     {
-        $schoolClass->fill($this->validated($request, $schoolClass));
-        $teacherChanged = $schoolClass->isDirty('class_teacher_id');
-        $formulaChanged = $schoolClass->isDirty('assessment_scheme_id');
-        $schoolClass->save();
+        $data = $this->validated($request, $schoolClass);
 
-        $classTerm = $schoolClass->is_active ? $currentTerm->classTermFor($schoolClass) : null;
+        DB::transaction(function () use ($request, $schoolClass, $currentTerm, $data): void {
+            $this->lockClassTeacher($data['class_teacher_id'] ?? null);
+            $schoolClass->fill($data);
+            $teacherChanged = $schoolClass->isDirty('class_teacher_id');
+            $formulaChanged = $schoolClass->isDirty('assessment_scheme_id');
+            $schoolClass->save();
 
-        if ($classTerm && $teacherChanged) {
-            $classTerm->update(['class_teacher_id' => $schoolClass->class_teacher_id]);
-        }
+            $classTerm = $schoolClass->is_active ? $currentTerm->classTermFor($schoolClass) : null;
 
-        if ($formulaChanged && $request->boolean('apply_to_active')) {
-            $currentTerm->refreshSchemes(collect([$schoolClass->load('scheme')]));
-        }
+            if ($classTerm && $teacherChanged) {
+                $classTerm->update(['class_teacher_id' => $schoolClass->class_teacher_id]);
+            }
+
+            if ($formulaChanged && $request->boolean('apply_to_active')) {
+                $currentTerm->refreshSchemes(collect([$schoolClass->load('scheme')]));
+            }
+        });
 
         return redirect()->route('admin.classes.show', $schoolClass)->with('status', "{$schoolClass->name} saved.");
     }
@@ -107,13 +120,20 @@ class ClassController extends Controller
             'name' => ['required', 'string', 'max:50', Rule::unique('school_classes')->ignore($schoolClass)],
             'level' => ['required', 'integer', 'between:0,255'],
             'next_class_id' => ['nullable', 'exists:school_classes,id', Rule::notIn(array_filter([$schoolClass?->id]))],
-            'class_teacher_id' => ['nullable', Rule::exists('users', 'id')->whereIn('role', $this->teachingRoles())],
+            'class_teacher_id' => ['nullable', Rule::exists('users', 'id')->withoutTrashed()->whereIn('role', $this->teachingRoles())],
             'assessment_scheme_id' => ['nullable', 'exists:assessment_schemes,id'],
         ], [
             'next_class_id.not_in' => 'A class cannot be promoted into itself.',
         ]);
 
         return [...$validated, 'is_active' => $request->boolean('is_active')];
+    }
+
+    private function lockClassTeacher(?int $teacherId): void
+    {
+        if ($teacherId !== null && ! User::query()->lockForUpdate()->find($teacherId)) {
+            throw ValidationException::withMessages(['class_teacher_id' => 'The selected class teacher is no longer available.']);
+        }
     }
 
     /**

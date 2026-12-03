@@ -6,12 +6,17 @@ use App\Enums\Role;
 use App\Models\Enrollment;
 use App\Models\Guardian;
 use App\Models\SchoolClass;
+use App\Models\Score;
 use App\Models\Student;
+use App\Models\Subject;
+use App\Models\TermResult;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\TestWith;
 use Spatie\SimpleExcel\SimpleExcelReader;
 use Tests\Concerns\InteractsWithSchool;
 use Tests\TestCase;
@@ -159,6 +164,77 @@ class StudentControllerTest extends TestCase
     public function test_staff_cannot_open_the_student_list(): void
     {
         $this->actingAs(User::factory()->staff()->create())->get(route('admin.students.index'))->assertForbidden();
+    }
+
+    public function test_the_student_list_offers_deletion_only_for_unused_records(): void
+    {
+        $unused = Student::factory()->create();
+        $enrolled = Student::factory()->create();
+        Enrollment::factory()->create(['student_id' => $enrolled->id]);
+
+        $this->actingAs($this->admin())->get(route('admin.students.index'))->assertOk()
+            ->assertSeeHtml('action="'.route('admin.students.destroy', $unused).'"')
+            ->assertDontSeeHtml('action="'.route('admin.students.destroy', $enrolled).'"');
+    }
+
+    public function test_an_admin_can_delete_an_unused_student_and_their_login(): void
+    {
+        $student = Student::factory()->create();
+
+        $this->actingAs($this->admin())->delete(route('admin.students.destroy', $student))
+            ->assertRedirect(route('admin.students.index'))->assertSessionHas('status');
+
+        $this->assertSoftDeleted($student);
+        $this->assertSoftDeleted('users', ['id' => $student->user_id]);
+        $this->delete(route('admin.students.destroy', $student))->assertNotFound();
+    }
+
+    #[TestWith(['enrollment'])]
+    #[TestWith(['guardian'])]
+    #[TestWith(['elective'])]
+    #[TestWith(['score'])]
+    #[TestWith(['result'])]
+    public function test_linked_students_cannot_be_deleted(string $link): void
+    {
+        $student = Student::factory()->create();
+        $term = $this->academicSession()->terms()->firstOrFail();
+        $class = SchoolClass::factory()->create();
+        $scoreData = ['student_id' => $student->id, 'school_class_id' => $class->id, 'term_id' => $term->id];
+
+        match ($link) {
+            'enrollment' => Enrollment::factory()->create(['student_id' => $student->id, 'academic_session_id' => $term->academic_session_id]),
+            'guardian' => $student->guardians()->attach(Guardian::factory()->create(['deleted_at' => now()])->id),
+            'elective' => $student->electives()->attach(Subject::factory()->create()->id, ['academic_session_id' => $term->academic_session_id]),
+            'score' => Score::factory()->create([...$scoreData, 'subject_id' => Subject::factory()->create()->id]),
+            'result' => TermResult::query()->create($scoreData),
+        };
+
+        $this->actingAs($this->admin())->delete(route('admin.students.destroy', $student))
+            ->assertRedirect(route('admin.students.index'))->assertSessionHas('error');
+
+        $this->assertNotSoftDeleted($student);
+        $this->assertNotSoftDeleted('users', ['id' => $student->user_id]);
+    }
+
+    public function test_students_with_login_sessions_cannot_be_deleted(): void
+    {
+        $student = Student::factory()->create();
+        DB::table('sessions')->insert(['id' => 'student-session', 'user_id' => $student->user_id, 'payload' => '', 'last_activity' => now()->timestamp]);
+
+        $this->actingAs($this->admin())->delete(route('admin.students.destroy', $student))
+            ->assertRedirect(route('admin.students.index'))->assertSessionHas('error');
+
+        $this->assertNotSoftDeleted($student);
+        $this->assertNotSoftDeleted('users', ['id' => $student->user_id]);
+    }
+
+    public function test_staff_cannot_delete_students(): void
+    {
+        $student = Student::factory()->create();
+
+        $this->actingAs(User::factory()->staff()->create())->delete(route('admin.students.destroy', $student))->assertForbidden();
+
+        $this->assertNotSoftDeleted($student);
     }
 
     public function test_student_pages_render(): void

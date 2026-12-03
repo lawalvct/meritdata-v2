@@ -7,12 +7,13 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 #[Fillable(['user_id', 'staff_no', 'title', 'gender', 'address', 'qualification', 'date_joined', 'photo_path', 'signature_path', 'guarantor_info'])]
 class Staff extends Model
 {
     /** @use HasFactory<StaffFactory> */
-    use HasFactory;
+    use HasFactory, SoftDeletes;
 
     protected $table = 'staff';
 

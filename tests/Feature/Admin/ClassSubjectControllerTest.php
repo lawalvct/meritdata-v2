@@ -46,4 +46,17 @@ class ClassSubjectControllerTest extends TestCase
             ]])
             ->assertSessionHasErrors("subjects.{$subject->id}.teacher_id");
     }
+
+    public function test_a_deleted_login_cannot_be_assigned_as_subject_teacher(): void
+    {
+        $class = SchoolClass::factory()->create();
+        $subject = Subject::factory()->create();
+        $teacher = User::factory()->staff()->create(['deleted_at' => now()]);
+
+        $this->actingAs($this->admin())->put(route('admin.classes.subjects.update', $class), ['subjects' => [
+            $subject->id => ['offered' => '1', 'teacher_id' => $teacher->id],
+        ]])->assertSessionHasErrors("subjects.{$subject->id}.teacher_id");
+
+        $this->assertDatabaseMissing('class_subject', ['school_class_id' => $class->id, 'subject_id' => $subject->id]);
+    }
 }

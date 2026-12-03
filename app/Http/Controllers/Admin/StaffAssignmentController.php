@@ -9,6 +9,7 @@ use App\Models\Staff;
 use App\Services\CurrentTerm;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Assign a staff member to subjects and as a class teacher from their own page. The same
@@ -23,9 +24,14 @@ class StaffAssignmentController extends Controller
         ]);
 
         $classSubject = ClassSubject::query()->with(['subject', 'schoolClass'])->findOrFail($validated['class_subject_id']);
-        $classSubject->update(['teacher_id' => $staff->user_id]);
+        $name = DB::transaction(function () use ($classSubject, $staff): string {
+            $user = $staff->user()->lockForUpdate()->firstOrFail();
+            $classSubject->update(['teacher_id' => $user->id]);
 
-        return back()->with('status', "{$staff->user->name} now teaches {$classSubject->subject->name} in {$classSubject->schoolClass->name}.");
+            return $user->name;
+        });
+
+        return back()->with('status', "{$name} now teaches {$classSubject->subject->name} in {$classSubject->schoolClass->name}.");
     }
 
     public function destroySubject(Staff $staff, ClassSubject $classSubject): RedirectResponse
@@ -44,13 +50,18 @@ class StaffAssignmentController extends Controller
         ]);
 
         $class = SchoolClass::query()->findOrFail($validated['school_class_id']);
-        $class->update(['class_teacher_id' => $staff->user_id]);
+        $name = DB::transaction(function () use ($class, $staff, $currentTerm): string {
+            $user = $staff->user()->lockForUpdate()->firstOrFail();
+            $class->update(['class_teacher_id' => $user->id]);
 
-        if ($class->is_active && $currentTerm->exists()) {
-            $currentTerm->classTermFor($class)->update(['class_teacher_id' => $staff->user_id]);
-        }
+            if ($class->is_active && $currentTerm->exists()) {
+                $currentTerm->classTermFor($class)->update(['class_teacher_id' => $user->id]);
+            }
 
-        return back()->with('status', "{$staff->user->name} is now the class teacher of {$class->name}.");
+            return $user->name;
+        });
+
+        return back()->with('status', "{$name} is now the class teacher of {$class->name}.");
     }
 
     public function destroyClass(Staff $staff, SchoolClass $schoolClass, CurrentTerm $currentTerm): RedirectResponse

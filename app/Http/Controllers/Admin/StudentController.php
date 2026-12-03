@@ -8,10 +8,12 @@ use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Services\CurrentTerm;
 use App\Services\ImageStore;
+use App\Services\PersonDeletion;
 use App\Services\StudentRegistrar;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Spatie\SimpleExcel\SimpleExcelWriter;
@@ -19,12 +21,14 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class StudentController extends Controller
 {
-    public function index(Request $request, CurrentTerm $currentTerm): View
+    public function index(Request $request, CurrentTerm $currentTerm, PersonDeletion $deletion): View
     {
         ['query' => $query, 'filters' => $filters] = $this->filtered($request, $currentTerm);
+        $students = $query->paginate(25)->withQueryString();
 
         return view('admin.students.index', [
-            'students' => $query->paginate(25)->withQueryString(),
+            'students' => $students,
+            'deletableIds' => $deletion->eligibleIds(Student::query()->whereKey($students->getCollection()->modelKeys()), $request->user()),
             'classes' => SchoolClass::query()->ordered()->pluck('name', 'id'),
             'filters' => $filters,
         ]);
@@ -142,30 +146,43 @@ class StudentController extends Controller
     {
         $data = $this->validated($request, $student);
 
-        if ($request->hasFile('photo')) {
-            $data['photo_path'] = $images->storePhoto($request->file('photo'), 'photos/students', $student->photo_path);
-        }
+        $student = DB::transaction(function () use ($request, $student, $data, $currentTerm, $images, $registrar): Student {
+            $student = Student::query()->lockForUpdate()->findOrFail($student->id);
 
-        $student->update(collect($data)->only($student->getFillable())->except(['user_id', 'admission_no'])->all());
-        $student->user->update([
-            'name' => $student->full_name,
-            'is_active' => $data['status'] === 'active',
-        ]);
+            if ($request->hasFile('photo')) {
+                $data['photo_path'] = $images->storePhoto($request->file('photo'), 'photos/students', $student->photo_path);
+            }
 
-        if ($session = $currentTerm->session()) {
-            if (! empty($data['school_class_id'])) {
+            $student->update(collect($data)->only($student->getFillable())->except(['user_id', 'admission_no'])->all());
+            $student->user->update([
+                'name' => $student->full_name,
+                'is_active' => $data['status'] === 'active',
+            ]);
+
+            if (($session = $currentTerm->session()) && ! empty($data['school_class_id'])) {
                 Enrollment::query()->updateOrCreate(
                     ['student_id' => $student->id, 'academic_session_id' => $session->id],
                     ['school_class_id' => $data['school_class_id']],
                 );
             }
-        }
 
-        if (! empty($data['guardian_phone'])) {
-            $registrar->linkGuardian($student, $data);
-        }
+            if (! empty($data['guardian_phone'])) {
+                $registrar->linkGuardian($student, $data);
+            }
+
+            return $student;
+        });
 
         return redirect()->route('admin.students.show', $student)->with('status', "{$student->full_name} saved.");
+    }
+
+    public function destroy(Request $request, Student $student, PersonDeletion $deletion): RedirectResponse
+    {
+        if (! $deletion->delete($student, $request->user())) {
+            return redirect()->route('admin.students.index')->with('error', "{$student->full_name} has linked records and cannot be deleted.");
+        }
+
+        return redirect()->route('admin.students.index')->with('status', "{$student->full_name} deleted.");
     }
 
     /**

@@ -83,6 +83,21 @@ class ClassControllerTest extends TestCase
         ])->assertSessionHasErrors('class_teacher_id');
     }
 
+    public function test_a_deleted_login_cannot_be_assigned_as_class_teacher(): void
+    {
+        $class = SchoolClass::factory()->create();
+        $teacher = User::factory()->staff()->create(['deleted_at' => now()]);
+
+        $this->actingAs($this->admin())->put(route('admin.classes.update', $class), [
+            'section_id' => $class->section_id,
+            'name' => $class->name,
+            'level' => $class->level,
+            'class_teacher_id' => $teacher->id,
+        ])->assertSessionHasErrors('class_teacher_id');
+
+        $this->assertNull($class->fresh()->class_teacher_id);
+    }
+
     public function test_class_cannot_promote_into_itself(): void
     {
         $class = SchoolClass::factory()->create();

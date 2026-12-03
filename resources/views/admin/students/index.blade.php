@@ -4,7 +4,7 @@
 @section('heading', 'Students')
 
 @section('content')
-    <x-page-header description="Students enrolled this session. Classes shown are for the active session.">
+    <x-page-header description="Classes shown are for the active session. Only students without linked records can be deleted.">
         <x-button variant="secondary" :href="route('admin.students.export', array_filter(['q' => $filters['q'], 'class' => $filters['class'], 'status' => $filters['status']]))">Export to Excel</x-button>
         <x-button variant="secondary" :href="route('admin.students.import.create')">Import CSV</x-button>
         <x-button :href="route('admin.students.create', array_filter(['class' => $filters['class']]))">Add student</x-button>
@@ -39,7 +39,19 @@
                     <td data-label="Status">
                         <x-badge :color="match ($student->status) { 'active' => 'green', 'graduated' => 'sky', default => 'gray' }">{{ ucfirst($student->status) }}</x-badge>
                     </td>
-                    <td class="cell-actions"><x-button variant="secondary" :href="route('admin.students.show', $student)" class="h-9">Open</x-button></td>
+                    <td class="cell-actions">
+                        <div class="flex flex-wrap items-center justify-end gap-2">
+                            <x-button variant="secondary" :href="route('admin.students.show', $student)" class="h-9">Open</x-button>
+                            @if ($deletableIds->has($student->id))
+                                <form method="POST" action="{{ route('admin.students.destroy', $student) }}"
+                                      x-data x-on:submit="if (! confirm(@js("Delete {$student->full_name} and their login?"))) $event.preventDefault()">
+                                    @csrf
+                                    @method('DELETE')
+                                    <x-button variant="ghost" class="text-red-700 hover:bg-red-50 hover:text-red-800">Delete</x-button>
+                                </form>
+                            @endif
+                        </div>
+                    </td>
                 </tr>
             @endforeach
         </x-table>

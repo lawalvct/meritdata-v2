@@ -7,6 +7,7 @@ use App\Models\ClassTerm;
 use App\Models\SchoolClass;
 use App\Models\Setting;
 use App\Models\Term;
+use App\Models\User;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -72,13 +73,18 @@ class CurrentTerm
             return null;
         }
 
-        return ClassTerm::query()->firstOrCreate(
-            ['term_id' => $term->id, 'school_class_id' => $class->id],
-            [
+        $attributes = ['term_id' => $term->id, 'school_class_id' => $class->id];
+
+        return ClassTerm::query()->where($attributes)->first() ?? DB::transaction(function () use ($attributes, $class): ClassTerm {
+            $teacherId = $class->class_teacher_id === null
+                ? null
+                : User::query()->whereKey($class->class_teacher_id)->lockForUpdate()->value('id');
+
+            return ClassTerm::query()->firstOrCreate($attributes, [
                 'scheme' => $class->effectiveScheme()?->components ?? [],
-                'class_teacher_id' => $class->class_teacher_id,
-            ],
-        );
+                'class_teacher_id' => $teacherId,
+            ]);
+        });
     }
 
     /**

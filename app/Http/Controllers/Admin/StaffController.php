@@ -9,6 +9,7 @@ use App\Models\SchoolClass;
 use App\Models\Staff;
 use App\Models\User;
 use App\Services\ImageStore;
+use App\Services\PersonDeletion;
 use App\Services\StudentRegistrar;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,21 +19,21 @@ use Illuminate\View\View;
 
 class StaffController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, PersonDeletion $deletion): View
     {
         $search = trim((string) $request->query('q'));
+        $staff = Staff::query()
+            ->with('user')
+            ->whereHas('user', fn ($query) => $query
+                ->when($search !== '', fn ($query) => $query->where(fn ($query) => $query
+                    ->where('name', 'like', "%{$search}%")
+                    ->orWhere('phone', 'like', "%{$search}%")
+                    ->orWhere('username', 'like', "%{$search}%"))))
+            ->get();
 
         return view('admin.staff.index', [
-            'staff' => Staff::query()
-                ->with(['user'])
-                ->whereHas('user', fn ($query) => $query
-                    ->when($search !== '', fn ($query) => $query->where(fn ($query) => $query
-                        ->where('name', 'like', "%{$search}%")
-                        ->orWhere('phone', 'like', "%{$search}%")
-                        ->orWhere('username', 'like', "%{$search}%"))))
-                ->get()
-                ->sortBy(fn (Staff $staff): string => $staff->user->name)
-                ->values(),
+            'staff' => $staff->sortBy(fn (Staff $member): string => $member->user->name)->values(),
+            'deletableIds' => $deletion->eligibleIds(Staff::query()->whereKey($staff->modelKeys()), $request->user()),
             'search' => $search,
         ]);
     }
@@ -104,10 +105,11 @@ class StaffController extends Controller
 
     public function update(Request $request, Staff $staff, ImageStore $images): RedirectResponse
     {
-        $this->authorizeChange($request, $staff);
-        $data = $this->validated($request, $staff);
+        $staff = DB::transaction(function () use ($request, $staff, $images): Staff {
+            $staff = Staff::query()->lockForUpdate()->findOrFail($staff->id);
+            $this->authorizeChange($request, $staff);
+            $data = $this->validated($request, $staff);
 
-        DB::transaction(function () use ($data, $staff, $request, $images): void {
             $staff->user->update([
                 'name' => $data['name'],
                 'username' => $data['staff_no'],
@@ -123,9 +125,22 @@ class StaffController extends Controller
                     ? $images->storePhoto($request->file('photo'), 'photos/staff', $staff->photo_path)
                     : $staff->photo_path,
             ]);
+
+            return $staff;
         });
 
         return redirect()->route('admin.staff.edit', $staff)->with('status', "{$staff->user->name} saved.");
+    }
+
+    public function destroy(Request $request, Staff $staff, PersonDeletion $deletion): RedirectResponse
+    {
+        $name = $staff->user?->name ?? $staff->staff_no;
+
+        if (! $deletion->delete($staff, $request->user())) {
+            return redirect()->route('admin.staff.index')->with('error', "{$name} has linked records and cannot be deleted.");
+        }
+
+        return redirect()->route('admin.staff.index')->with('status', "{$name} deleted.");
     }
 
     /**
@@ -190,7 +205,7 @@ class StaffController extends Controller
 
     private function nextStaffNo(): string
     {
-        $last = Staff::query()->pluck('staff_no')
+        $last = Staff::withTrashed()->pluck('staff_no')
             ->map(fn (string $no): int => (int) preg_replace('/\D+/', '', $no))
             ->max() ?? 0;
 

@@ -4,7 +4,7 @@
 @section('heading', 'Staff')
 
 @section('content')
-    <x-page-header description="Teachers and administrators. Open a person to set their assignments, signature or password.">
+    <x-page-header description="Open a person to manage their assignments, signature or password. Only unused accounts can be deleted.">
         <x-button :href="route('admin.staff.create')">Add staff</x-button>
     </x-page-header>
 
@@ -32,7 +32,19 @@
                     <td data-label="Status">
                         @if ($member->user->is_active) <x-badge color="green">Active</x-badge> @else <x-badge>Inactive</x-badge> @endif
                     </td>
-                    <td class="cell-actions"><x-button variant="secondary" :href="route('admin.staff.edit', $member)" class="h-9">Open</x-button></td>
+                    <td class="cell-actions">
+                        <div class="flex flex-wrap items-center justify-end gap-2">
+                            <x-button variant="secondary" :href="route('admin.staff.edit', $member)" class="h-9">Open</x-button>
+                            @if ($deletableIds->has($member->id))
+                                <form method="POST" action="{{ route('admin.staff.destroy', $member) }}"
+                                      x-data x-on:submit="if (! confirm(@js("Delete {$member->user->name} and their login?"))) $event.preventDefault()">
+                                    @csrf
+                                    @method('DELETE')
+                                    <x-button variant="ghost" class="text-red-700 hover:bg-red-50 hover:text-red-800">Delete</x-button>
+                                </form>
+                            @endif
+                        </div>
+                    </td>
                 </tr>
             @endforeach
         </x-table>

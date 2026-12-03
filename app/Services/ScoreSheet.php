@@ -169,6 +169,8 @@ class ScoreSheet
         $changed = 0;
 
         DB::transaction(function () use ($parsed, $components, $formula, $existing, $classSubject, $classTerm, $by, &$changed): void {
+            User::query()->lockForUpdate()->findOrFail($by->id);
+
             foreach ($parsed as $studentId => $cells) {
                 $raw = [];
                 $absent = [];

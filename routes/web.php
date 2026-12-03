@@ -79,10 +79,10 @@ Route::middleware(['auth', 'active', 'password.changed'])->group(function () {
         Route::get('students/import/template', [Admin\StudentImportController::class, 'template'])->name('students.import.template');
         Route::post('students/import/preview', [Admin\StudentImportController::class, 'preview'])->name('students.import.preview');
         Route::post('students/import', [Admin\StudentImportController::class, 'store'])->name('students.import.store');
-        Route::resource('students', Admin\StudentController::class)->except(['destroy']);
+        Route::resource('students', Admin\StudentController::class);
         Route::put('students/{student}/password', [Admin\StudentController::class, 'resetPassword'])->name('students.password');
 
-        Route::resource('staff', Admin\StaffController::class)->except(['show', 'destroy'])->parameters(['staff' => 'staff']);
+        Route::resource('staff', Admin\StaffController::class)->except(['show'])->parameters(['staff' => 'staff']);
         Route::put('staff/{staff}/password', [Admin\StaffController::class, 'resetPassword'])->name('staff.password');
         Route::post('staff/{staff}/subjects', [Admin\StaffAssignmentController::class, 'storeSubject'])->name('staff.subjects.store');
         Route::delete('staff/{staff}/subjects/{classSubject}', [Admin\StaffAssignmentController::class, 'destroySubject'])->name('staff.subjects.destroy');

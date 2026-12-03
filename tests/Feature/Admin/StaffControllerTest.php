@@ -3,12 +3,20 @@
 namespace Tests\Feature\Admin;
 
 use App\Enums\Role;
+use App\Models\ClassSubject;
+use App\Models\ClassTerm;
+use App\Models\SchoolClass;
+use App\Models\Score;
 use App\Models\Staff;
+use App\Models\Student;
+use App\Models\Subject;
+use App\Models\Term;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class StaffControllerTest extends TestCase
@@ -142,5 +150,93 @@ class StaffControllerTest extends TestCase
         $this->actingAs($admin)->get(route('admin.staff.index'))->assertOk()->assertSee($staff->staff_no);
         $this->actingAs($admin)->get(route('admin.staff.create'))->assertOk();
         $this->actingAs($admin)->get(route('admin.staff.edit', $staff))->assertOk();
+    }
+
+    public function test_the_staff_list_offers_deletion_only_for_unused_accounts_the_admin_manages(): void
+    {
+        $unused = Staff::factory()->create();
+        $teacher = Staff::factory()->create();
+        SchoolClass::factory()->create(['class_teacher_id' => $teacher->user_id]);
+        $director = Staff::factory()->for(User::factory()->director())->create();
+
+        $this->actingAs(User::factory()->admin()->create())->get(route('admin.staff.index'))->assertOk()
+            ->assertSeeHtml('action="'.route('admin.staff.destroy', $unused).'"')
+            ->assertDontSeeHtml('action="'.route('admin.staff.destroy', $teacher).'"')
+            ->assertDontSeeHtml('action="'.route('admin.staff.destroy', $director).'"');
+    }
+
+    public function test_an_admin_can_delete_an_unused_staff_member_and_their_login(): void
+    {
+        $staff = Staff::factory()->create();
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)->delete(route('admin.staff.destroy', $staff))
+            ->assertRedirect(route('admin.staff.index'))->assertSessionHas('status');
+
+        $this->assertSoftDeleted($staff);
+        $this->assertSoftDeleted('users', ['id' => $staff->user_id]);
+        $this->get(route('admin.staff.edit', $staff))->assertNotFound();
+    }
+
+    #[TestWith(['class'])]
+    #[TestWith(['subject'])]
+    #[TestWith(['past term'])]
+    #[TestWith(['entered_by'])]
+    #[TestWith(['updated_by'])]
+    public function test_staff_with_assignments_or_score_history_cannot_be_deleted(string $link): void
+    {
+        $staff = Staff::factory()->create();
+        $class = SchoolClass::factory()->create();
+        $term = Term::factory()->create();
+        $subject = Subject::factory()->create();
+
+        match ($link) {
+            'class' => $class->update(['class_teacher_id' => $staff->user_id]),
+            'subject' => ClassSubject::query()->create(['school_class_id' => $class->id, 'subject_id' => $subject->id, 'teacher_id' => $staff->user_id]),
+            'past term' => ClassTerm::query()->create(['school_class_id' => $class->id, 'term_id' => $term->id, 'class_teacher_id' => $staff->user_id, 'scheme' => []]),
+            'entered_by', 'updated_by' => Score::factory()->create([
+                'school_class_id' => $class->id, 'term_id' => $term->id, 'subject_id' => $subject->id,
+                'student_id' => Student::factory(), $link => $staff->user_id,
+            ]),
+        };
+
+        $this->actingAs(User::factory()->admin()->create())->delete(route('admin.staff.destroy', $staff))
+            ->assertRedirect(route('admin.staff.index'))->assertSessionHas('error');
+
+        $this->assertNotSoftDeleted($staff);
+        $this->assertNotSoftDeleted('users', ['id' => $staff->user_id]);
+    }
+
+    public function test_admins_cannot_delete_alternative_admins_or_directors(): void
+    {
+        $otherAdmin = Staff::factory()->for(User::factory()->admin())->create();
+        $director = Staff::factory()->for(User::factory()->director())->create();
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)->delete(route('admin.staff.destroy', $otherAdmin))->assertForbidden();
+        $this->delete(route('admin.staff.destroy', $director))->assertForbidden();
+
+        $this->assertNotSoftDeleted($otherAdmin);
+        $this->assertNotSoftDeleted($director);
+    }
+
+    public function test_a_director_cannot_delete_their_own_staff_account(): void
+    {
+        $director = Staff::factory()->for(User::factory()->director())->create();
+
+        $this->actingAs($director->user)->delete(route('admin.staff.destroy', $director))->assertForbidden();
+
+        $this->assertNotSoftDeleted($director);
+    }
+
+    public function test_a_director_can_delete_an_unused_admin_account(): void
+    {
+        $admin = Staff::factory()->for(User::factory()->admin())->create();
+
+        $this->actingAs(User::factory()->director()->create())->delete(route('admin.staff.destroy', $admin))
+            ->assertRedirect(route('admin.staff.index'))->assertSessionHas('status');
+
+        $this->assertSoftDeleted($admin);
+        $this->assertSoftDeleted('users', ['id' => $admin->user_id]);
     }
 }
