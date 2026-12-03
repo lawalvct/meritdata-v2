@@ -63,6 +63,9 @@
                     </div>
 
                     <div class="mt-3 flex flex-wrap gap-1.5 border-t border-slate-100 pt-3">
+                        @if ($term->isActive() && $ct->schoolClass->is_active)
+                            <x-button variant="secondary" :href="route('staff.subjects.index', ['class' => $ct->school_class_id])" class="h-9">Enter scores</x-button>
+                        @endif
                         <x-button variant="secondary" :href="route('admin.results.broadsheet', [$term, $ct->schoolClass])" class="h-9">Broadsheet</x-button>
                         @if ($row['reports'] > 0)
                             <x-button variant="secondary" :href="route('report-cards.class', [$term, $ct->schoolClass])" class="h-9">Print reports</x-button>

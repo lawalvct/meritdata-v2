@@ -86,6 +86,7 @@ enum Role: string
                 ['label' => 'Classes', 'route' => 'admin.classes.index', 'icon' => 'building-library', 'tab' => true, 'active' => 'admin.classes.*'],
                 ['label' => 'Staff', 'route' => 'admin.staff.index', 'icon' => 'briefcase', 'tab' => false, 'active' => 'admin.staff.*'],
                 ['label' => 'Subjects', 'route' => 'admin.subjects.index', 'icon' => 'book-open', 'tab' => false, 'active' => 'admin.subjects.*'],
+                ['label' => 'Score entry', 'route' => 'staff.subjects.index', 'icon' => 'clipboard-document-list', 'tab' => false, 'active' => 'staff.subjects.*'],
                 ['label' => 'Sessions & terms', 'route' => 'admin.sessions.index', 'icon' => 'calendar-days', 'tab' => false, 'active' => 'admin.sessions.*'],
                 ['label' => 'Score formulas', 'route' => 'admin.schemes.index', 'icon' => 'calculator', 'tab' => false, 'active' => 'admin.schemes.*'],
                 ['label' => 'Promotion', 'route' => 'admin.promotion.index', 'icon' => 'arrow-trending-up', 'tab' => false, 'active' => 'admin.promotion.*'],

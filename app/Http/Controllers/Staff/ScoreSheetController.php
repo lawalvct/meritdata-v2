@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\ClassSubject;
 use App\Models\ClassTerm;
 use App\Models\Grade;
+use App\Models\SchoolClass;
 use App\Services\CurrentTerm;
 use App\Services\ScoreSheet;
 use Illuminate\Http\RedirectResponse;
@@ -27,13 +28,19 @@ class ScoreSheetController extends Controller
     public function index(Request $request): View
     {
         $user = $request->user();
-        $all = $user->isAdministrator() && $request->boolean('all');
+        $term = $this->currentTerm->term();
+        $isAdministrator = $user->isAdministrator();
+        $classes = $isAdministrator && $term ? SchoolClass::query()->active()->ordered()->pluck('name', 'id') : collect();
+        $requestedClassId = $request->integer('class');
+        $showAllClasses = $request->query('class') === 'all' || $request->boolean('all');
+        $classId = $classes->has($requestedClassId) ? $requestedClassId : ($showAllClasses ? null : $classes->keys()->first());
 
         return view('staff.subjects.index', [
-            'cards' => $this->sheet->cardsFor($user, $all),
-            'term' => $this->currentTerm->term(),
-            'all' => $all,
-            'canSeeAll' => $user->isAdministrator(),
+            'cards' => $this->sheet->cardsFor($user, $isAdministrator, $classId),
+            'term' => $term,
+            'classId' => $classId,
+            'classes' => $classes,
+            'canSeeAll' => $isAdministrator,
         ]);
     }
 

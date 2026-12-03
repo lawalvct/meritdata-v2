@@ -4,9 +4,10 @@
 @section('heading', $classSubject->schoolClass->name.' · '.$classSubject->subject->name)
 
 @php($locked = $classTerm->scores_locked)
+@php($isAdministrator = auth()->user()->isAdministrator())
 
 @section('content')
-    <x-page-header :back="route('staff.subjects.index')" back-label="My Subjects">
+    <x-page-header :back="route('staff.subjects.index', $isAdministrator ? ['class' => $classSubject->school_class_id] : [])" :back-label="$isAdministrator ? 'Score entry' : 'My Subjects'">
         <x-button variant="secondary" :href="route('staff.scores.export', $classSubject)" class="h-10">Download sheet (Excel)</x-button>
     </x-page-header>
 

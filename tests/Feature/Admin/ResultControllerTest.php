@@ -52,7 +52,8 @@ class ResultControllerTest extends TestCase
     public function test_results_grid_shows_progress_per_class_for_the_active_term_by_default(): void
     {
         $this->actingAs($this->admin())->get(route('admin.results.index'))
-            ->assertOk()->assertSee('JSS 2')->assertSee('2/4')->assertSee('50%')->assertSee('Visible')->assertSee('Open');
+            ->assertOk()->assertSee('JSS 2')->assertSee('2/4')->assertSee('50%')->assertSee('Visible')->assertSee('Open')
+            ->assertSeeHtml('href="'.route('staff.subjects.index', ['class' => $this->class->id]).'"');
     }
 
     public function test_older_terms_open_through_the_picker_url(): void
@@ -60,7 +61,9 @@ class ResultControllerTest extends TestCase
         $other = $this->academicSession('2025/2026')->terms()->where('term', 1)->first();
         ClassTerm::query()->create(['term_id' => $other->id, 'school_class_id' => $this->class->id, 'scheme' => []]);
 
-        $this->actingAs($this->admin())->get(route('admin.results.index', $other))->assertOk()->assertSee('2025/2026 · 1st Term');
+        $this->actingAs($this->admin())->get(route('admin.results.index', $other))
+            ->assertOk()->assertSee('2025/2026 · 1st Term')
+            ->assertDontSeeHtml('href="'.route('staff.subjects.index', ['class' => $this->class->id]).'"');
     }
 
     public function test_whole_term_and_per_class_visibility_switches_toggle(): void

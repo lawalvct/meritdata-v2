@@ -22,25 +22,31 @@ class ScoreSheet
 
     /**
      * The user's class-subjects for the active term with entry progress, for the My Subjects cards.
-     * With $all, every active class's subjects (admins only).
+     * With $all, include unassigned subjects and other teachers' subjects for administrators.
      *
      * @return \Illuminate\Support\Collection<int, array{classSubject: ClassSubject, locked: bool, entered: int, total: int}>
      */
-    public function cardsFor(User $user, bool $all = false)
+    public function cardsFor(User $user, bool $all = false, ?int $classId = null)
     {
-        if (! $this->currentTerm->exists()) {
+        $term = $this->currentTerm->term();
+
+        if (! $term) {
             return collect();
         }
+
+        $classTerms = [];
 
         return ClassSubject::query()
             ->with(['subject', 'schoolClass'])
             ->when(! ($all && $user->isAdministrator()), fn ($query) => $query->where('teacher_id', $user->id))
+            ->when($classId, fn ($query) => $query->where('school_class_id', $classId))
             ->whereHas('schoolClass', fn ($query) => $query->where('is_active', true))
             ->get()
             ->sortBy(fn (ClassSubject $cs): string => sprintf('%03d', $cs->schoolClass->level).$cs->schoolClass->name.sprintf('%03d', $cs->sort_order))
             ->values()
-            ->map(function (ClassSubject $classSubject): array {
-                $classTerm = $this->currentTerm->classTermFor($classSubject->schoolClass)->load('term');
+            ->map(function (ClassSubject $classSubject) use ($term, &$classTerms): array {
+                $classTerm = $classTerms[$classSubject->school_class_id] ??= $this->currentTerm
+                    ->classTermFor($classSubject->schoolClass, $term)->setRelation('term', $term);
 
                 return ['classSubject' => $classSubject, 'locked' => $classTerm->scores_locked, ...$this->progress($classSubject, $classTerm)];
             });

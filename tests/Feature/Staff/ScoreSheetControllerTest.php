@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Staff;
 
+use App\Enums\Role;
 use App\Models\AssessmentScheme;
 use App\Models\ClassSubject;
 use App\Models\Enrollment;
@@ -15,6 +16,7 @@ use Database\Factories\AssessmentSchemeFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
+use PHPUnit\Framework\Attributes\TestWith;
 use Spatie\SimpleExcel\SimpleExcelReader;
 use Spatie\SimpleExcel\SimpleExcelWriter;
 use Tests\Concerns\InteractsWithSchool;
@@ -65,6 +67,45 @@ class ScoreSheetControllerTest extends TestCase
     {
         $this->actingAs($this->teacher)->get(route('staff.scores.edit', $this->classSubject))
             ->assertOk()->assertSee('1st CA /20')->assertSee('Exam /100')->assertSee($this->students[0]->full_name);
+    }
+
+    #[TestWith([Role::Admin])]
+    #[TestWith([Role::Director])]
+    public function test_administrators_can_find_and_save_scores_for_an_unassigned_subject(Role $role): void
+    {
+        $actor = User::factory()->role($role)->create();
+        $this->classSubject->update(['teacher_id' => null]);
+        $sheetUrl = route('staff.scores.edit', $this->classSubject);
+        $student = $this->students[0];
+
+        $this->actingAs($actor)->get(route('staff.subjects.index'))
+            ->assertOk()->assertSee('Score entry')->assertSeeHtml('href="'.$sheetUrl.'"');
+        $this->get($sheetUrl)->assertOk()
+            ->assertSeeHtml('href="'.route('staff.subjects.index', ['class' => $this->class->id]).'"')
+            ->assertSee('Save all');
+        $this->put(route('staff.scores.update', $this->classSubject), ['rows' => [
+            $student->id => ['ca1' => '15'],
+        ]])->assertRedirect($sheetUrl)->assertSessionHas('status', 'Scores saved (1 student).');
+
+        $this->assertDatabaseHas('scores', [
+            'term_id' => config('school.active_term_id'),
+            'school_class_id' => $this->class->id,
+            'subject_id' => $this->classSubject->subject_id,
+            'student_id' => $student->id,
+            'entered_by' => $actor->id,
+            'ca1' => 15,
+        ]);
+    }
+
+    public function test_administrators_can_filter_score_sheets_by_class(): void
+    {
+        $otherClass = SchoolClass::factory()->create();
+        $otherSubject = ClassSubject::query()->create(['school_class_id' => $otherClass->id, 'subject_id' => Subject::factory()->create()->id]);
+
+        $this->actingAs($this->admin())->get(route('staff.subjects.index', ['class' => $otherClass->id]))
+            ->assertOk()
+            ->assertSeeHtml('href="'.route('staff.scores.edit', $otherSubject).'"')
+            ->assertDontSeeHtml('href="'.route('staff.scores.edit', $this->classSubject).'"');
     }
 
     public function test_saving_stores_raw_values_abs_and_the_weighted_total(): void
