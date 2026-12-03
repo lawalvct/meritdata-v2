@@ -84,6 +84,8 @@ Route::middleware(['auth', 'active', 'password.changed'])->group(function () {
 
         Route::resource('staff', Admin\StaffController::class)->except(['show'])->parameters(['staff' => 'staff']);
         Route::put('staff/{staff}/password', [Admin\StaffController::class, 'resetPassword'])->name('staff.password');
+        Route::get('staff/{staff}/login-slip', [Admin\StaffController::class, 'showLoginSlip'])->name('staff.slips.show');
+        Route::post('staff/{staff}/login-slip', [Admin\StaffController::class, 'storeLoginSlip'])->name('staff.slips.store');
         Route::post('staff/{staff}/subjects', [Admin\StaffAssignmentController::class, 'storeSubject'])->name('staff.subjects.store');
         Route::delete('staff/{staff}/subjects/{classSubject}', [Admin\StaffAssignmentController::class, 'destroySubject'])->name('staff.subjects.destroy');
         Route::post('staff/{staff}/class', [Admin\StaffAssignmentController::class, 'storeClass'])->name('staff.class.store');

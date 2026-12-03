@@ -11,11 +11,14 @@ use App\Models\User;
 use App\Services\ImageStore;
 use App\Services\PersonDeletion;
 use App\Services\StudentRegistrar;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use RuntimeException;
 
 class StaffController extends Controller
 {
@@ -34,6 +37,8 @@ class StaffController extends Controller
         return view('admin.staff.index', [
             'staff' => $staff->sortBy(fn (Staff $member): string => $member->user->name)->values(),
             'deletableIds' => $deletion->eligibleIds(Staff::query()->whereKey($staff->modelKeys()), $request->user()),
+            'loginSlipIds' => $staff->filter(fn (Staff $member): bool => $member->user->is_active && $this->canChange($request->user(), $member->user))
+                ->pluck('id')->flip(),
             'search' => $search,
         ]);
     }
@@ -155,19 +160,58 @@ class StaffController extends Controller
         return back()->with('status', "New temporary password for {$staff->user->name}: {$password} (shown once).");
     }
 
+    public function showLoginSlip(Request $request, Staff $staff): View
+    {
+        $user = $staff->user()->firstOrFail();
+        $this->authorizeLoginSlip($request->user(), $user);
+
+        return view('admin.staff.login-slip', ['staff' => $staff, 'user' => $user]);
+    }
+
+    public function storeLoginSlip(Request $request, Staff $staff): Response
+    {
+        return DB::transaction(function () use ($request, $staff): Response {
+            $staff = Staff::query()->lockForUpdate()->findOrFail($staff->id);
+            $user = $staff->user()->lockForUpdate()->firstOrFail();
+            $this->authorizeLoginSlip($request->user(), $user);
+
+            $password = StudentRegistrar::temporaryPassword();
+            $download = Pdf::loadView('pdf.staff-login-slip', [
+                'user' => $user,
+                'password' => $password,
+                'schoolName' => config('school.name'),
+                'loginUrl' => route('login'),
+            ])->setPaper('a4')->download('staff-login-'.str($staff->staff_no)->slug().'.pdf');
+
+            if (! $user->forceFill(['password' => $password, 'must_change_password' => true, 'remember_token' => null])->save()) {
+                throw new RuntimeException('Could not save the temporary password.');
+            }
+
+            return $download->header('Cache-Control', 'private, no-store');
+        });
+    }
+
+    private function authorizeLoginSlip(User $actor, User $target): void
+    {
+        abort_unless($this->canChange($actor, $target), 403);
+        abort_unless($target->is_active, 409, 'Activate this staff account before generating a login PDF.');
+    }
+
     /**
      * Admins cannot edit Director accounts or other admins; only a Director can.
      */
     private function authorizeChange(Request $request, Staff $staff): void
     {
-        $target = $staff->user->role;
-        $actor = $request->user();
+        abort_unless($this->canChange($request->user(), $staff->user), 403);
+    }
 
-        abort_if(
-            $target === Role::Director && $actor->role !== Role::Director
-            || $target === Role::Admin && $actor->role === Role::Admin && ! $actor->is($staff->user),
-            403,
-        );
+    private function canChange(User $actor, User $target): bool
+    {
+        return match ($target->role) {
+            Role::Director => $actor->role === Role::Director,
+            Role::Admin => $actor->role === Role::Director || $actor->is($target),
+            default => true,
+        };
     }
 
     /**

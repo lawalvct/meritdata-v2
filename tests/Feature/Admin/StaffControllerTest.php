@@ -16,7 +16,9 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\View;
 use PHPUnit\Framework\Attributes\TestWith;
+use RuntimeException;
 use Tests\TestCase;
 
 class StaffControllerTest extends TestCase
@@ -150,6 +152,99 @@ class StaffControllerTest extends TestCase
         $this->actingAs($admin)->get(route('admin.staff.index'))->assertOk()->assertSee($staff->staff_no);
         $this->actingAs($admin)->get(route('admin.staff.create'))->assertOk();
         $this->actingAs($admin)->get(route('admin.staff.edit', $staff))->assertOk();
+    }
+
+    public function test_staff_list_offers_login_pdfs_for_active_accounts_the_admin_manages(): void
+    {
+        $staff = Staff::factory()->create();
+        $inactive = Staff::factory()->for(User::factory()->staff()->state(['is_active' => false]))->create();
+        $director = Staff::factory()->for(User::factory()->director())->create();
+
+        $this->actingAs(User::factory()->admin()->create())->get(route('admin.staff.index'))
+            ->assertOk()
+            ->assertSeeHtml('href="'.route('admin.staff.slips.show', $staff).'"')
+            ->assertDontSeeHtml('href="'.route('admin.staff.slips.show', $inactive).'"')
+            ->assertDontSeeHtml('href="'.route('admin.staff.slips.show', $director).'"');
+    }
+
+    public function test_staff_login_slip_confirmation_shows_the_actual_username_without_changing_the_password(): void
+    {
+        $staff = Staff::factory()->for(User::factory()->staff()->state(['username' => 'legacy-teacher']))->create();
+        $password = $staff->user->password;
+
+        $this->actingAs(User::factory()->admin()->create())->get(route('admin.staff.slips.show', $staff))
+            ->assertOk()
+            ->assertSee('legacy-teacher')
+            ->assertSee('replaces the current password')
+            ->assertSeeHtml('action="'.route('admin.staff.slips.store', $staff).'"');
+
+        $this->assertSame($password, $staff->user->fresh()->password);
+    }
+
+    public function test_an_admin_can_generate_a_staff_login_pdf_with_a_new_temporary_password(): void
+    {
+        $staff = Staff::factory()->create(['staff_no' => 'STF/0007']);
+        $otherStaff = Staff::factory()->create();
+        $oldPassword = $staff->user->password;
+        $otherPassword = $otherStaff->user->password;
+
+        $response = $this->actingAs(User::factory()->admin()->create())->post(route('admin.staff.slips.store', $staff))
+            ->assertOk()
+            ->assertDownload('staff-login-stf0007.pdf')
+            ->assertHeader('Content-Type', 'application/pdf');
+
+        $this->assertStringStartsWith('%PDF', $response->getContent());
+        $this->assertTrue($response->headers->hasCacheControlDirective('no-store'));
+        $account = $staff->user->fresh();
+        $this->assertNotSame($oldPassword, $account->password);
+        $this->assertTrue($account->must_change_password);
+        $this->assertNull($account->remember_token);
+        $this->assertSame($otherPassword, $otherStaff->user->fresh()->password);
+        $response->assertSessionMissing('status');
+    }
+
+    public function test_a_failed_login_pdf_keeps_the_existing_password(): void
+    {
+        $staff = Staff::factory()->create();
+        $password = $staff->user->password;
+        View::composer('pdf.staff-login-slip', static function (): void {
+            throw new RuntimeException('Unable to render login slip.');
+        });
+
+        $this->actingAs(User::factory()->admin()->create())->post(route('admin.staff.slips.store', $staff))->assertServerError();
+
+        $this->assertSame($password, $staff->user->fresh()->password);
+        $this->assertFalse($staff->user->fresh()->must_change_password);
+    }
+
+    #[TestWith([Role::Admin])]
+    #[TestWith([Role::Director])]
+    public function test_an_admin_cannot_issue_a_login_pdf_for_another_administrator(Role $role): void
+    {
+        $staff = Staff::factory()->for(User::factory()->role($role))->create();
+        $password = $staff->user->password;
+
+        $this->actingAs(User::factory()->admin()->create())->get(route('admin.staff.slips.show', $staff))->assertForbidden();
+        $this->post(route('admin.staff.slips.store', $staff))->assertForbidden();
+
+        $this->assertSame($password, $staff->user->fresh()->password);
+    }
+
+    public function test_staff_cannot_generate_login_pdfs(): void
+    {
+        $staff = Staff::factory()->create();
+
+        $this->actingAs($staff->user)->post(route('admin.staff.slips.store', $staff))->assertForbidden();
+    }
+
+    public function test_an_inactive_account_cannot_receive_a_temporary_password_pdf(): void
+    {
+        $staff = Staff::factory()->for(User::factory()->staff()->state(['is_active' => false]))->create();
+        $password = $staff->user->password;
+
+        $this->actingAs(User::factory()->admin()->create())->post(route('admin.staff.slips.store', $staff))->assertConflict();
+
+        $this->assertSame($password, $staff->user->fresh()->password);
     }
 
     public function test_the_staff_list_offers_deletion_only_for_unused_accounts_the_admin_manages(): void

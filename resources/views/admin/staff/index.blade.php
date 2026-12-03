@@ -35,6 +35,9 @@
                     <td class="cell-actions">
                         <div class="flex flex-wrap items-center justify-end gap-2">
                             <x-button variant="secondary" :href="route('admin.staff.edit', $member)" class="h-9">Open</x-button>
+                            @if ($loginSlipIds->has($member->id))
+                                <x-button variant="secondary" :href="route('admin.staff.slips.show', $member)" class="h-9">Login PDF</x-button>
+                            @endif
                             @if ($deletableIds->has($member->id))
                                 <form method="POST" action="{{ route('admin.staff.destroy', $member) }}"
                                       x-data x-on:submit="if (! confirm(@js("Delete {$member->user->name} and their login?"))) $event.preventDefault()">
