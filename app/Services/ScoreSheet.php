@@ -171,11 +171,19 @@ class ScoreSheet
             throw ValidationException::withMessages($errors);
         }
 
-        $existing = $this->scores($classSubject, $classTerm);
         $changed = 0;
 
-        DB::transaction(function () use ($parsed, $components, $formula, $existing, $classSubject, $classTerm, $by, &$changed): void {
+        DB::transaction(function () use ($parsed, $components, $formula, $classSubject, $classTerm, $by, &$changed): void {
             User::query()->lockForUpdate()->findOrFail($by->id);
+
+            // Read after the lock so a double-submitted save sees the rows the first one wrote, and match the
+            // unique key (term, student, subject) so a score saved under the student's previous class is found too.
+            $existing = Score::query()
+                ->where('term_id', $classTerm->term_id)
+                ->where('subject_id', $classSubject->subject_id)
+                ->whereIn('student_id', array_keys($parsed))
+                ->get()
+                ->keyBy('student_id');
 
             foreach ($parsed as $studentId => $cells) {
                 $raw = [];
@@ -194,7 +202,8 @@ class ScoreSheet
                 $blank = collect($raw)->every(fn ($value): bool => $value === null) && $absent === [];
 
                 if ($blank) {
-                    if ($current) {
+                    // A blank row only clears this class's score, never one kept from the student's previous class.
+                    if ($current && $current->school_class_id === $classSubject->school_class_id) {
                         $current->delete();
                         $changed++;
                     }

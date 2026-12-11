@@ -160,6 +160,27 @@ class ScoreSheetControllerTest extends TestCase
         $this->assertSame(0, Score::query()->count());
     }
 
+    public function test_saving_takes_over_a_score_left_under_the_students_previous_class(): void
+    {
+        [$a, $b] = $this->students;
+        $previousClass = SchoolClass::factory()->create();
+        $leftBehind = fn (Student $student) => Score::factory()->create([
+            'term_id' => config('school.active_term_id'), 'student_id' => $student->id,
+            'subject_id' => $this->classSubject->subject_id, 'school_class_id' => $previousClass->id,
+        ]);
+        $moved = $leftBehind($a);
+        $kept = $leftBehind($b);
+
+        $this->actingAs($this->teacher)->put(route('staff.scores.update', $this->classSubject), ['rows' => [
+            $a->id => ['ca1' => '15', 'ca2' => '14', 'exam' => '72'],
+            $b->id => ['ca1' => '', 'ca2' => '', 'exam' => ''],
+        ]])->assertRedirect(route('staff.scores.edit', $this->classSubject))->assertSessionHas('status', 'Scores saved (1 student).');
+
+        $this->assertSame(2, Score::query()->count());
+        $this->assertDatabaseHas('scores', ['id' => $moved->id, 'school_class_id' => $this->class->id, 'ca1' => 15]);
+        $this->assertDatabaseHas('scores', ['id' => $kept->id, 'school_class_id' => $previousClass->id]);
+    }
+
     public function test_only_registered_students_appear_on_an_elective_sheet(): void
     {
         $this->classSubject->update(['is_elective' => true]);
