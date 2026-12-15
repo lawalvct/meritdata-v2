@@ -3,7 +3,7 @@
     $n = fn ($value) => $value === null ? '' : rtrim(rtrim(number_format((float) $value, 1, '.', ''), '0'), '.');
     $s = $card['summary'];
     $student = $card['student'];
-    $cols = 1 + count($card['components']) + 1 + ($card['third'] ? 3 : 0) + 3 + 3;
+    $cols = 1 + count($card['components']) + 1 + ($card['third'] ? 3 : 0) + 3 + 2; // 3 again when the Pos. column comes back
 @endphp
 <div class="rc">
     <table class="head">
@@ -47,7 +47,7 @@
                 @endforeach
                 <th>Total<br>(100)</th>
                 @if ($card['third']) <th>1st<br>Term</th><th>2nd<br>Term</th><th>Cumu-<br>lative</th> @endif
-                <th>Class<br>Avg</th><th>Highest</th><th>Lowest</th><th>Pos.</th><th>Grade</th><th>Remark</th>
+                <th>Class<br>Avg</th><th>Highest</th><th>Lowest</th>{{-- <th>Pos.</th> (hidden for now) --}}<th>Grade</th><th>Remark</th>
             </tr>
         </thead>
         <tbody>
@@ -62,7 +62,7 @@
                         <td>{{ $n($row['first']) }}</td><td>{{ $n($row['second']) }}</td><td><strong>{{ $n($row['cumulative']) }}</strong></td>
                     @endif
                     <td>{{ $n($row['average']) }}</td><td>{{ $n($row['highest']) }}</td><td>{{ $n($row['lowest']) }}</td>
-                    <td>{{ $row['position'] ?? '' }}</td><td><strong>{{ $row['grade'] }}</strong></td><td>{{ $row['remark'] }}</td>
+                    {{-- <td>{{ $row['position'] ?? '' }}</td> (Pos. hidden for now) --}}<td><strong>{{ $row['grade'] }}</strong></td><td>{{ $row['remark'] }}</td>
                 </tr>
             @empty
                 <tr><td colspan="{{ $cols }}" style="padding: 12px;">No scores have been entered yet.</td></tr>
@@ -80,16 +80,17 @@
             <td class="k">Subjects</td><td>{{ $s['counted'] }}</td>
             <td class="k">Average</td><td><strong>{{ number_format($s['average'], 1) }}%</strong></td>
         </tr>
-        <tr>
+        {{-- Position is hidden for now. To bring it back, put these two cells first in a second row for every term.
             <td class="k">Position</td>
             <td>@if ($card['showPosition'] && $s['position']) {{ $s['position'] }} of {{ $s['classSize'] }} @else — @endif</td>
-            @if ($card['third'])
+        --}}
+        @if ($card['third'])
+            <tr>
                 <td class="k">Cumulative avg.</td><td><strong>{{ $s['cumulative'] !== null ? number_format($s['cumulative'], 1).'%' : '—' }}</strong></td>
                 <td class="k">Status</td><td><strong>{{ $card['status'] ?? '—' }}</strong></td>
-            @else
-                <td class="k" colspan="2"></td><td colspan="2"></td>
-            @endif
-        </tr>
+                <td class="k"></td><td></td>
+            </tr>
+        @endif
     </table>
 
     <table class="key">
